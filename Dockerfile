@@ -1,5 +1,5 @@
 # Build stage
-FROM python:3.13-alpine AS builder
+FROM python:3.15-alpine AS builder
 
 # Install build and runtime dependencies
 # mariadb-connector-c-dev is required to compile the Python connector
@@ -31,7 +31,7 @@ RUN apk del .build-deps && \
      rm -rf /var/cache/apk/* /tmp/* /var/tmp/* /usr/share/man /etc/apk/cache/*
 
 # Final (runtime) stage
-FROM python:3.13-alpine
+FROM python:3.15-alpine
 
 # Copy environment variables from the builder
 ENV LANG=en_US.UTF-8 \
@@ -41,7 +41,7 @@ ENV LANG=en_US.UTF-8 \
 WORKDIR /app
 
 # Copy only what's necessary from the build stage
-COPY --from=builder /usr/local/lib/python3.13/site-packages /usr/local/lib/python3.13/site-packages
+COPY --from=builder /usr/local/lib/python3.15/site-packages /usr/local/lib/python3.15/site-packages
 COPY --from=builder /app /app
 
 # Install only the runtime dependencies needed for operation
