@@ -632,4 +632,4 @@ if __name__ == "__main__":
     # If you run the script directly, this block will execute and start the Flask development server.
     # When using 'flask run', this block is typically not executed by the Flask CLI itself.
     logger.info("Running application via direct script execution (__main__).")
-    _flask_app_wrapper_instance.run(debug=app.config.get("DEBUG", False))
+    _flask_app_wrapper_instance.run()

@@ -1,4 +1,4 @@
-DIR=$(realpath -s $0|sed 's|\(.*\)/.*|\1|')
-echo Absolute path: ${DIR}  
-cd ${DIR}  
-python3 ../lib/dx2sp_bands-modes.py
+#!/bin/bash
+# convert the DXSpider bands.pl into local/cfg/bands.json and modes.json
+cd "$(dirname "$0")" || exit 1
+uv run --locked --no-dev python ../lib/dx2sp_bands-modes.py

@@ -1,3 +1,6 @@
+#!/bin/bash
+cd "$(dirname "$0")" || exit 1
+
 if [ $# -gt 0 ]
   then
 	cd scripts || exit
@@ -12,10 +15,10 @@ fi
 
 if [ "$1" == "-d" ]; then
     rm -rf __pycache__
-	flask --app webapp.py --debug run --exclude-patterns ./*webapp.log*
+	uv run flask --app webapp.py --debug run --exclude-patterns ./*webapp.log*
 
 else
-	flask --app webapp.py run 
+	uv run flask --app webapp.py run 
 fi
 
 

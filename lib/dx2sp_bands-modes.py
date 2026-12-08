@@ -19,8 +19,8 @@ import shutil
 LOG_LEVEL = logging.INFO
 LOG_FORMAT = '[%(levelname)s] %(message)s'
 ALL_MODE = 'all'
-BANDS_OUTPUT_PATH = "../cfg/bands.json"
-MODES_OUTPUT_PATH = "../cfg/modes.json"
+BANDS_OUTPUT_PATH = "../local/cfg/bands.json"  # the files read by the application
+MODES_OUTPUT_PATH = "../local/cfg/modes.json"
 BACKUP_SUFFIX_FORMAT = "%Y%m%d_%H%M%S"
 
 # --- Mappings ---
@@ -176,6 +176,7 @@ def save_json_data(data: dict, output_path: str):
         output_path (str): The path to the JSON file where the data will be saved.
     """
     logging.info(f"Saving data to JSON file: {output_path}")
+    os.makedirs(os.path.dirname(output_path), exist_ok=True)
     backup_file(output_path)
     try:
         with open(output_path, "w", encoding="utf-8") as f:

@@ -1,4 +1,4 @@
-DIR=$(realpath -s $0|sed 's|\(.*\)/.*|\1|')
-echo Absolute path: ${DIR}  
-cd ${DIR}  
-python3 ../lib/config.py
+#!/bin/bash
+# edit local/cfg/config.json
+cd "$(dirname "$0")" || exit 1
+uv run --locked --no-dev python ../lib/config.py

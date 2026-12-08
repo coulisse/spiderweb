@@ -13,3 +13,4 @@ local/
 .pytest_cache/
 **/__pycache__
 scripts/run_docker.sh
+.venv/

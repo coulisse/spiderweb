@@ -3,7 +3,7 @@ Date: 08/12/2026
 Release: v2.6
 
 **NOTE**
-- without Docker this version needs Python 3.12 or newer
+- without Docker this version needs [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer
 - existing installations keep their own `local/cfg` files: to get the country fixes, copy `cfg/country.json` over `local/cfg/country.json`
 
 - security: spot queries use bound parameters, preventing SQL injection
@@ -17,6 +17,10 @@ Release: v2.6
 - updated backend libraries (pandas 3, telnetlib3 5 and others) and frontend libraries (Bootstrap 5.3.9, ECharts 6, Tom Select 2.7, Flag Icons, Bootstrap Icons)
 - updated GitHub Actions; fixed the version file path in the release workflow; pull requests no longer publish the Docker image
 - added unit tests
+- **the dependencies are managed only with uv** (`pyproject.toml` and `uv.lock`): `requirements.txt` has been removed, pip is no longer supported
+- fixed `webapp.py` failing when run directly
+- fixed config.sh and dx2sp_bands-modes.py: they now write in local/cfg, read by the application
+- scripts can be run from any folder
 - upgraded flag icon css
 - upgraded tom select css and js
 - added bandplan: remember you have to configure menu (starting from template). Issue: [#47](https://github.com/coulisse/spiderweb/issues/47)

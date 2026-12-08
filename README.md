@@ -62,29 +62,22 @@ Is it possible that have also to install mariadb libraries. For Ubuntu:
 
 
 **3) Python modules**  
-You could install python modules using automatic or manual way.
+Python 3.12 or newer is required. `mariadb` and `bjoern` are compiled during the install, so you need a compiler and their libraries. For Ubuntu:
+```console
+foo@bar:~$ sudo apt-get install -y build-essential python3-dev libmariadb-dev libev-dev
+```
+The dependencies are managed with [uv](https://docs.astral.sh/uv/): they are declared in `pyproject.toml` and their exact versions are locked in `uv.lock`.
 
-*3.1) Automatic modules install*  
-after downloaded spiderweb move in the main folder and install using requirements.txt file
-```console
- foo@bar:~$ cd spiderweb                                
- foo@bar:~$ pip install -r requirements.txt
-```
-*3.2) Manual modules install*  
-First of all you have to install the python3 pip installer
-```console
-foo@bar:~$ sudo apt install python3-pip
-```
-This application is based on Flask 
-To install **Flask**:
-```console
-foo@bar:~$ pip install flask 
-foo@bar:~$ pip install Flask-minify
-foo@bar:~$ pip install flask_wtf
-foo@bar:~$ pip install pandas
-```
+> **Note:** Spiderweb is installed only with uv. `pip` and `requirements.txt` are no longer supported.
 
-*3.3) Optional: Utility for band and mode management (dx2sp\_bands-modes.py)*
+Install uv ([instructions](https://docs.astral.sh/uv/getting-started/installation/)), then, in the main spiderweb folder:
+```console
+foo@bar:~$ cd spiderweb
+foo@bar:~$ uv sync --locked --no-dev
+```
+uv creates the virtual environment in `.venv`. If the required Python version is missing, uv downloads it.
+
+*Optional: Utility for band and mode management (dx2sp\_bands-modes.py)*
 
 If you would reconfigure your band.json and mode.json basing on your DXSpider frequencie, you can use this utility, otherwhise you can use the standard "factory" frequencies.
 
@@ -94,21 +87,19 @@ A Python utility (`dx2sp_bands-modes.py`) in scripts folders is available to con
 
 To run the utility:
 
-1.  Ensure you have Python 3 installed.
-2.  Save the `dx2sp_bands-modes.py` file in the main Spiderweb directory.
-3.  Open a terminal in the main Spiderweb directory.
-4.  Execute the command:
+1.  Open a terminal in the main Spiderweb directory.
+2.  Execute the command:
     ```console
-    python3 dx2sp_bands-modes.py
+    foo@bar:~$ scripts/dx2sp_bands-modes.py
     ```
-5.  Follow the on-screen instructions, entering the full path to your Dxspider `bands.pl` file (for example, `/home/sysop/spider/data/bands.pl`).
+3.  Follow the on-screen instructions, entering the full path to your Dxspider `bands.pl` file (for example, `/home/sysop/spider/data/bands.pl`).
 
 The utility will perform the following operations:
 
   * Reads the Dxspider `bands.pl` file.
   * Extracts band and mode information.
   * Converts it to the JSON format used by Spiderweb.
-  * Saves the converted data to the `cfg/bands.json` and `cfg/modes.json` files, creating a backup of the existing files first.
+  * Saves the converted data to the `local/cfg/bands.json` and `local/cfg/modes.json` files, creating a backup of the existing files first.
   * Generates a report on the conversion process, indicating any unconverted bands or modes.
   * Offers the option to save the report to a file.
 
@@ -130,7 +121,7 @@ foo@bar:~$ cd scripts
 foo@bar:~$ ./config.sh
 
 *** DxSpider configuration ***
-Configuration file loaded from: ../cfg/config.json
+Configuration file loaded from: ../local/cfg/config.json
 
    h:  help
    vc: view config.
@@ -205,7 +196,7 @@ Password changed
 ### Run test
 Now, you can run your web application with the following command:
 ```console
-foo@bar:~$ python3 webapp.py
+foo@bar:~$ uv run --no-dev webapp.py
 ```
 The flask default port is 5000, so you can see your web app, typing `http://localhost:5000` in your web browser.
 Keep in mind that the flask web server, usually is used as a test server.
@@ -218,11 +209,7 @@ Cloudflare + Nginx + Bjoern
 
 **Bjoern is a lightweight WSGI for python.**
 
-for installing it: 
-```console
-foo@bar:~$ sudo apt install libev-dev libevdev2
-foo@bar:~$ pip3 install bjoern
-```
+It is already among the dependencies installed by `uv sync` (it needs `libev-dev`).
 
 If you want you can make it as a _daemon service_.
 Create and edit a file named for example spiderweb.service (in the systemd folder)
@@ -242,8 +229,8 @@ User=web
 Group=www-data
 Type=simple
 WorkingDirectory=/home/web/spiderweb
-Environment="PATH=/home/web/spiderweb"
-ExecStart=/usr/bin/python3 /home/web/spiderweb/wsgi.py
+Environment="PATH=/home/web/spiderweb/.venv/bin"
+ExecStart=/home/web/spiderweb/.venv/bin/python3 /home/web/spiderweb/wsgi.py
 
 [Install]
 WantedBy=multi-user.target
@@ -261,7 +248,7 @@ foo@bar:~$ sudo systemctl status spiderweb.service
  Main PID: 6518 (python3)
     Tasks: 1 (limit: 420)
    CGroup: /system.slice/spiderweb.service
-           └─6518 /usr/bin/python3 /home/web/spiderweb/wsgi.py
+           └─6518 /home/web/spiderweb/.venv/bin/python3 /home/web/spiderweb/wsgi.py
 
 Oct 25 09:56:35 dxcluster01 systemd[1]: Started bjoern instance spiderweb.
 ```
@@ -354,7 +341,17 @@ Static files (css, js...) are in ```static``` directory: here there are subdirec
 **Lint**
 
 For lint javascript I use **ESLint**. You can install with ```npm init @eslint/config```
- pylint        ```pip install pylint```
+For lint python you can use **pylint**: ```uv run --with pylint pylint lib webapp.py```
+
+**Dependencies and tests**
+
+```console
+foo@bar:~$ uv sync                 # also installs the development tools
+foo@bar:~$ uv run pytest           # run the tests
+foo@bar:~$ uv add <package>        # add a dependency
+foo@bar:~$ uv lock --upgrade       # upgrade the locked versions
+```
+After changing the dependencies, commit both `pyproject.toml` and `uv.lock`.
 
 **Building process**
 
@@ -364,14 +361,13 @@ Prerequisites:
 | npm           | a packet manager for javascript                    |  depend on your os. See [official page](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm) |
 | uglify-js     | npm component used to minify and uglify javascript | ```npm install uglify-js -g```  |
 | css-minify    | npm component used to minify css                   | ```npm install css-minify -g``` |
-| staticjinja   | python module used to create static page starting from a html template                | ```pip install staticjinja```   |
 
 
 You can build the software for test (dev), or for production (release) environments.
-In ```scripts``` directory launch:
-- ```./build.sh -d``` for dev environment
+Launch:
+- ```scripts/build.sh -d``` for dev environment
 
-- ```./build.sh -r``` for release environment
+- ```scripts/build.sh -r``` for release environment
 
 
 ### Screenshots

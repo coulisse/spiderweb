@@ -1,0 +1,30 @@
+[project]
+name = "spiderweb"
+version = "0"  # the release version is in static/version.txt
+description = "WEB DX Cluster for ham radio, based on DXSpider"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "bjoern>=3.2.2",
+    "feedparser>=6.0.14",
+    "Flask>=3.1.3",
+    "Flask-Login>=0.6.3",
+    "Flask-Minify>=0.50",
+    "Flask-WTF>=1.3.0",
+    "mariadb>=1.1.15",
+    "pandas>=3.1.2",
+    "requests>=2.34.2",
+    "svgwrite>=1.4.3",
+    "telnetlib3>=5.0.3",
+    "Werkzeug>=3.1.9",
+    "WTForms>=3.3.2",
+    "xmltodict>=1.1.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9",
+]
+
+[tool.uv]
+package = false  # an application, run from the source folder

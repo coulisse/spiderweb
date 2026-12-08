@@ -36,7 +36,7 @@ class bcolors:
 
 
 TEMPLATE_FILE = "../cfg/config.json.template"
-USER_FILE = "../cfg/config.json"
+USER_FILE = "../local/cfg/config.json"  # the one read by the application
 # search and open the configuration file
 def get_cfg_file(template):
     if template:
@@ -291,6 +291,7 @@ def edit_menu(cfg):
 
 
 def save_cfg(cfg):
+    os.makedirs(os.path.dirname(USER_FILE), exist_ok=True)
     with open(USER_FILE, "w") as outfile:
         json.dump(cfg, outfile, indent=4)
     print("configuration saved to: " + USER_FILE)

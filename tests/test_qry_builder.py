@@ -1,4 +1,4 @@
-"""Tests for lib/qry_builder.py. Run with: python3 -m unittest discover -s tests"""
+"""Tests for lib/qry_builder.py. Run with: uv run pytest"""
 import logging
 import unittest
 

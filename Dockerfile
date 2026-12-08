@@ -17,8 +17,14 @@ ENV LANG=en_US.UTF-8 \
 
 WORKDIR /app
 
-COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+# Install the locked dependencies in a virtual environment, using uv
+COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /usr/local/bin/uv
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    UV_LINK_MODE=copy
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-cache
 
 COPY . .
 
@@ -41,7 +47,8 @@ ENV LANG=en_US.UTF-8 \
 WORKDIR /app
 
 # Copy only what's necessary from the build stage
-COPY --from=builder /usr/local/lib/python3.15/site-packages /usr/local/lib/python3.15/site-packages
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH=/opt/venv/bin:$PATH
 COPY --from=builder /app /app
 
 # Install only the runtime dependencies needed for operation

@@ -5,6 +5,7 @@
 # ./build.sh -r       >>> release mode
 # ./build.sh -r -c    >>> release and commit
 #***********************************************************************************
+cd "$(dirname "$0")" || exit 1   # all the paths are relative to this folder
 path_templates='../templates'
 base_template='_base.html'
 path_static='../static'
@@ -124,22 +125,6 @@ if [ "$1" == "-r" ]; then
 	done
 	shopt -u extglob
 	html_change_references -r
-
-	echo 'writing requirements...'
-	if ! pip freeze|tee ../requirements.txt
-	then                           
-		echo 'ERROR wrinting requirements'                
-		exit 60
-	fi
-
-	echo 'remove some packages from requirements...'
-	sed -i '/certifi==/d' ../requirements.txt
-	sed -i '/staticjinja==/d' ../requirements.txt
-	sed -i '/lighthouse==/d' ../requirements.txt
-
-	#echo 'force some requirements...'
-	#sed -i 's/mysql-connector-python==8.0.31/mysql-connector-python>=8.0.31/' ../requirements.txt
-	#sed -i 's/mysql-connector-python==8.2.0/mysql-connector-python>=8.2.0/' ../requirements.txt
 
 	if ! sed -i '7,25s/level=DEBUG/level=INFO/g' ${app_ini}; then               
 		echo 'ERROR settimg loglevel=INFO '
