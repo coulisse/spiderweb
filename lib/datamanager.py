@@ -81,12 +81,15 @@ class DataManager:
         try:
             if 'callsign' in parameters:
                 self.logger.debug('Searching by callsign')
-                query_string = query_build_callsign(self.logger, parameters['callsign'])
+                query_string, params = query_build_callsign(self.logger, parameters['callsign'])
             else:
                 self.logger.debug('Searching with other filters')
-                query_string = query_build(self.logger, parameters, self.band_frequencies, self.modes_frequencies, self.continents_cq)
+                query_string, params = query_build(self.logger, parameters, self.band_frequencies, self.modes_frequencies, self.continents_cq)
 
-            self.qm.qry(query_string)
+            if not query_string:
+                return []
+
+            self.qm.qry(query_string, params)
             data = self.qm.get_data()
             row_headers = self.qm.get_headers()
 

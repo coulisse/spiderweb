@@ -41,7 +41,7 @@ class query_manager:
                 self.__cnxpool = None 
 
     # normal query
-    def qry(self, qs, prepared_statement=False):
+    def qry(self, qs, params=()):
         if self.__cnxpool is None:
             logger.error("No DB connection pool available! Cannot execute query.")
             self.__data = []
@@ -52,8 +52,8 @@ class query_manager:
         self.__row_headers = dict()
         try:
             cnx = self.__cnxpool.get_connection()
-            cursor = cnx.cursor(prepared=prepared_statement)
-            cursor.execute(qs)
+            cursor = cnx.cursor()
+            cursor.execute(qs, params)
             self.__data = cursor.fetchall()
             self.__row_headers = [
                 x[0] for x in cursor.description
