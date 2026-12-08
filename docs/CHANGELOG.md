@@ -1,7 +1,22 @@
 ### Change log
-Date: 29/06/2025                    
+Date: 08/12/2026                    
 Release: v2.6
 
+**NOTE**
+- without Docker this version needs Python 3.12 or newer
+- existing installations keep their own `local/cfg` files: to get the country fixes, copy `cfg/country.json` over `local/cfg/country.json`
+
+- security: spot queries use bound parameters, preventing SQL injection
+- security: after login, redirect only to pages of the site
+- the filters of the spot list are saved in a technical cookie. Issue: [#83](https://github.com/coulisse/spiderweb/issues/83)
+- custom DXSpider prompts are accepted when reading the connected users. Issue: [#78](https://github.com/coulisse/spiderweb/issues/78)
+- fixed flags of Cabo Verde, Dem. Rep. of the Congo and North Macedonia **MANY THANKS** [@DocViper666](https://github.com/DocViper666)
+- Docker image: includes the default configuration files (not the personal ones); at startup the missing ones are copied to local/cfg
+- fixed errors ignored while creating the local folders
+- Docker image based on Python 3.15
+- updated backend libraries (pandas 3, telnetlib3 5 and others) and frontend libraries (Bootstrap 5.3.9, ECharts 6, Tom Select 2.7, Flag Icons, Bootstrap Icons)
+- updated GitHub Actions; fixed the version file path in the release workflow; pull requests no longer publish the Docker image
+- added unit tests
 - upgraded flag icon css
 - upgraded tom select css and js
 - added bandplan: remember you have to configure menu (starting from template). Issue: [#47](https://github.com/coulisse/spiderweb/issues/47)
