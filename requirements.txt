@@ -27,7 +27,7 @@ sgmllib3k==1.0.0
 six==1.17.0
 svg.py==1.10.0
 svgwrite==1.4.3
-telnetlib3==2.0.4
+telnetlib3==5.0.3
 tzdata==2026.6
 urllib3==2.8.0
 Werkzeug==3.1.9
