@@ -41,7 +41,8 @@ async def fetch_who_and_version(host, port, user, password=None):
     logging.debug(f"Connecting to {host}:{port} for WHO and SH/VERSION")
     WAIT_LOGIN = b"login:"
     WAIT_PASS = b"password:"
-    WAIT_FOR = b"dxspider >"
+    # DXSpider default prompt ("... dxspider >") or a custom one such as "N0CALL-3>"
+    WAIT_FOR = re.compile(rb"dxspider >|(?:^|\n)[A-Z0-9/]+(?:-\d+)?>")
 
     reader, writer = await telnetlib3.open_connection(host, port, encoding=None)
     who_data = ""
@@ -58,15 +59,15 @@ async def fetch_who_and_version(host, port, user, password=None):
                 logging.error("Timeout waiting for password prompt")
                 return [], "Login timeout"
 
-        await reader.readuntil(WAIT_FOR)
+        await reader.readuntil_pattern(WAIT_FOR)
         logging.debug("Login successful")
 
         writer.write(b'who\n')
-        who_response = await reader.readuntil(WAIT_FOR)
+        who_response = await reader.readuntil_pattern(WAIT_FOR)
         who_data = who_response.decode('utf-8')
 
         writer.write(b'sh/version\n')
-        version_response = await reader.readuntil(WAIT_FOR)
+        version_response = await reader.readuntil_pattern(WAIT_FOR)
         res = version_response.decode('utf-8').strip().splitlines()
         logging.debug(f"Full SH/VERSION Response:\n{res}")
 
