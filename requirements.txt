@@ -16,7 +16,7 @@ lesscpy==0.15.2
 mariadb==1.1.15
 MarkupSafe==3.0.4
 numpy==2.5.5
-packaging==24.2
+packaging==26.4
 pandas==3.1.2
 ply==3.11
 python-dateutil==4.0.0
