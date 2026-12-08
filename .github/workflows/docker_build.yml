@@ -19,7 +19,7 @@ jobs:
         packages: write
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
 
     - name: Read version from file and adjust tag if development branch
       id: set_image_tag
@@ -32,7 +32,7 @@ jobs:
         echo "IMAGE_TAG=$VERSION" >> $GITHUB_OUTPUT
 
     - name: Login to GitHub Container Registry
-      uses: docker/login-action@v3
+      uses: docker/login-action@v4
       with:
         registry: ${{ env.REGISTRY }}
         username: ${{ github.actor }}
