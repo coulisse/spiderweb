@@ -10,6 +10,12 @@ def copy_missing(src, dst):
                     ignore=shutil.ignore_patterns('.gitignore'),
                     copy_function=_copy_if_missing)
 
+def is_local_path(target):
+    """True if target is a path of this site, safe to redirect to."""
+    # browsers read "\\" as "/" and drop tabs and newlines, so "/\\host" leaves the site
+    return (bool(target) and target.startswith("/") and not target.startswith("//")
+            and "\\" not in target and target.isprintable())
+
 def check_create_path(path):
     if not os.path.exists(path):
         print(f"path {path} not found")

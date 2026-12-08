@@ -14,7 +14,7 @@ from flask_login import LoginManager, login_user, logout_user, login_required, c
 # Assuming these are in the lib directory
 import lib.constants as CONST
 from lib.bandplan import BandPlan
-from lib.util import copy_missing, check_create_path
+from lib.util import copy_missing, check_create_path, is_local_path
 from lib.user_manager import UserManager
 from lib.forms import LoginForm, ChangePasswordForm, UserForm
 from lib.datamanager import DataManager
@@ -144,7 +144,7 @@ class FlaskApp:
                     if user.must_change_password:
                         return redirect(url_for('change_password'))
                     next_page = request.args.get('next')
-                    return redirect(next_page or url_for('spots'))
+                    return redirect(next_page if is_local_path(next_page) else url_for('spots'))
                 else:
                     flash('Login failed. Check your username and password.', 'danger')
                     self.logger.warning(f"Login attempt failed for username: {username}")
