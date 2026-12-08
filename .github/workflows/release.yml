@@ -4,7 +4,7 @@
 # It performs the following actions:
 # . Checks out the repository.
 # . Extracts the changelog for the latest release.
-# . Reads the version from the cfg/version.txt file.
+# . Reads the version from the static/version.txt file.
 # . Creates a new GitHub release using softprops/action-gh-release.
 #
 # Ensure that the correct GitHub token is available in secrets.
@@ -31,7 +31,7 @@ jobs:
 
       - name: Read version from file
         id: version
-        run: echo "VERSION=$(cat cfg/version.txt)" >> $GITHUB_ENV
+        run: echo "VERSION=$(cat static/version.txt)" >> $GITHUB_ENV
 
       - name: Show release version
         run: echo "Release version --> '${{ env.VERSION }}'"
