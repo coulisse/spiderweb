@@ -312,9 +312,6 @@ Read the [Docker usage guide](docs/docker.md).
 This application is designed for desktop and mobile phone. It is a [PWA](https://en.wikipedia.org/wiki/Progressive_web_app), so it could be installed and used like an app on mobile.
 
 ### API
-**Spot list**
-
-You can retrieve last spots calling "**/spotlist**"; For example  [www.iu1bow.it/spotlist](https://www.iu1bow.it/spotlist)
 
 **Country of a callsign**
 
