@@ -1,4 +1,6 @@
-from lib.util import copy_missing
+import pytest
+
+from lib.util import check_create_path, copy_missing
 
 
 def _make_defaults(tmp_path):
@@ -29,3 +31,10 @@ def test_adds_missing_files_without_overwriting_existing_ones(tmp_path):
     assert (dst / "config.json").read_text() == "personal"
     assert (dst / "bands.json").read_text() == "customized"
     assert (dst / "country.json").read_text() == "default country"
+
+
+def test_check_create_path_does_not_hide_errors(tmp_path):
+    (tmp_path / "file").write_text("not a folder")
+
+    with pytest.raises(OSError):
+        check_create_path(str(tmp_path / "file" / "sub"))

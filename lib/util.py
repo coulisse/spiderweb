@@ -12,14 +12,13 @@ def copy_missing(src, dst):
 
 def check_create_path(path):
     if not os.path.exists(path):
-        print(f"path %s not found",path)
+        print(f"path {path} not found")
         try:
             os.makedirs(path)
         except Exception as e:
             print("Error creating path")
             print(e)
             raise
-        finally:
-            return 1
+        return 1
     else:
         return 0
