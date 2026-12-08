@@ -7,6 +7,9 @@
 
 var my_adxo_events = JSON.parse(my_adxo_events_json.replaceAll('\t', ''));
 //var my_adxo_events = JSON.parse(my_adxo_events_json)
+restore_filters(); //before the first fetch, so the table is filtered from the start
+document.getElementById('form-filters').addEventListener('change', save_filters);
+document.getElementById('form-filters').addEventListener('reset', () => setTimeout(delete_filters, 0));
 refresh_timer(); //run first data fetch
 var myRefresh = setInterval(refresh_timer, timer_interval_json);
 window.onload = () => {

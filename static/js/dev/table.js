@@ -276,6 +276,64 @@ function findAdxo(adxo, callsign_to_find) {
 }
 
 
+/* Filter settings are kept in a technical cookie */
+const FILTER_COOKIE = 'spiderweb_filters';
+const FILTER_LISTS = ['dxcalls', 'band', 'mode', 'de_re', 'dx_re', 'cqdeInput', 'cqdxInput'];
+const FILTER_FLAGS = ['exclft8', 'exclft4'];
+
+/**
+ * Save the current filter settings
+ */
+function save_filters() {
+	const filters = {};
+	FILTER_LISTS.forEach(id => {
+		filters[id] = [].map.call(document.getElementById(id).selectedOptions, option => option.value);
+	});
+	FILTER_FLAGS.forEach(id => {
+		filters[id] = document.getElementById(id).checked;
+	});
+	setCookie(FILTER_COOKIE, encodeURIComponent(JSON.stringify(filters)), 365);
+}
+
+/**
+ * Restore the saved filter settings. It must run before Tom Select is created
+ */
+function restore_filters() {
+	let filters;
+	try {
+		filters = JSON.parse(getCookie(FILTER_COOKIE));
+	} catch (err) {
+		return; //nothing saved, or not readable
+	}
+
+	FILTER_LISTS.forEach(id => {
+		const values = filters[id];
+		if (!Array.isArray(values)) {
+			return;
+		}
+		const select = document.getElementById(id);
+		if (id === 'dxcalls') {  //callsigns typed by hand are not in the list
+			const known = [].map.call(select.options, option => option.value);
+			values.filter(value => !known.includes(value)).forEach(value => select.add(new Option(value, value)));
+		}
+		[].forEach.call(select.options, option => {
+			option.selected = values.includes(option.value);
+		});
+	});
+	FILTER_FLAGS.forEach(id => {
+		document.getElementById(id).checked = filters[id] === true;
+	});
+}
+
+/**
+ * Forget the saved filter settings, after the form has been reset
+ */
+function delete_filters() {
+	//Tom Select would show again the restored callsigns
+	document.getElementById('dxcalls').tomselect.clear(true);
+	setCookie(FILTER_COOKIE, '', -1);
+}
+
 /**
  * Function to filter spot when pressed the search button on filter
  * This function trigger the search, also triggered by timer
