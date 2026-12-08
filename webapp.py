@@ -14,7 +14,7 @@ from flask_login import LoginManager, login_user, logout_user, login_required, c
 # Assuming these are in the lib directory
 import lib.constants as CONST
 from lib.bandplan import BandPlan
-from lib.util import copytree, check_create_path
+from lib.util import copy_missing, check_create_path
 from lib.user_manager import UserManager
 from lib.forms import LoginForm, ChangePasswordForm, UserForm
 from lib.datamanager import DataManager
@@ -617,9 +617,7 @@ class FlaskApp:
 # --- Application Initialization for 'flask run' and direct execution ---
 
 # Step 1: Ensure local paths exist *before* trying to load config or initialize anything that relies on them.
-if check_create_path(CONST.LOCAL_CFG) == 1:
-    logger.info("Creating local config path.")
-    copytree('cfg', CONST.LOCAL_CFG)
+copy_missing('cfg', CONST.LOCAL_CFG)
 check_create_path(CONST.LOCAL_LOG)
 check_create_path(CONST.LOCAL_DATA)
 
