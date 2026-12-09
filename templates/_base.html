@@ -142,6 +142,7 @@
 	<script nonce="{{ inline_script_nonce }}">
 		{% block app_data %}
 		var my_callsign = '{{mycallsign}}';
+		var websdr_url = {{ (websdr_url or '')|tojson|safe }};
 		{% endblock app_data %}
 	</script>
 	<script defer src="static/js/rel/common.min.js"></script>

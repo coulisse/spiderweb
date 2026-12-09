@@ -28,3 +28,6 @@ DEFAULT_ADMIN_USERNAME = 'admin'
 DEFAULT_ADMIN_PASSWORD = 'password' # This password MUST be changed
 
 WHO_TIMEOUT = 10 #timeout in seconds
+
+# WebSDR opened by the headphones icon of a spot: {freq} is in kHz, {mode} is usb, lsb or cw
+DEFAULT_WEBSDR_URL = "http://websdr.ewi.utwente.nl:8901/?tune={freq}{mode}"

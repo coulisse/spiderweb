@@ -138,6 +138,20 @@ class table_builder {
 			span_qrzdx.appendChild(i_adxo);
 		}
 
+		//Listen to the spot on a WebSDR (idea from the wifi75/spiderweb fork)
+		if (typeof websdr_url === 'string' && websdr_url !== '') {
+			const a_sdr = document.createElement('a');
+			a_sdr.href = websdr_url.replace('{freq}', Math.round(line.freq * 10) / 10).replace('{mode}', websdr_mode(line));
+			a_sdr.target = 'websdr';
+			a_sdr.rel = 'noopener';
+			a_sdr.title = 'Listen on WebSDR';
+			a_sdr.ariaLabel = 'listen on websdr';
+			const i_sdr = document.createElement('i');
+			i_sdr.className = 'bi-headphones ms-1';
+			a_sdr.appendChild(i_sdr);
+			span_qrzdx.appendChild(a_sdr);
+		}
+
 		const td_qrzdx = document.createElement('td');
 		a_qrzdx.appendChild(i_qrzdx);
 		td_qrzdx.appendChild(a_qrzdx);
@@ -298,7 +312,7 @@ function findAdxo(adxo, callsign_to_find) {
 /* Filter settings are kept in a technical cookie */
 const FILTER_COOKIE = 'spiderweb_filters';
 const FILTER_LISTS = ['dxcalls', 'band', 'mode', 'de_re', 'dx_re', 'cqdeInput', 'cqdxInput'];
-const FILTER_FLAGS = ['exclft8', 'exclft4'];
+const FILTER_FLAGS = ['exclft8', 'exclft4', 'adxo'];
 
 /**
  * Save the current filter settings
@@ -351,6 +365,16 @@ function delete_filters() {
 	//Tom Select would show again the restored callsigns
 	document.getElementById('dxcalls').tomselect.clear(true);
 	setCookie(FILTER_COOKIE, '', -1);
+}
+
+/**
+ * Reception mode to tune a WebSDR: cw, or sideband (below 10 MHz lower, above upper)
+ */
+function websdr_mode(line) {
+	if (line.mode === 'CW') {
+		return 'cw';
+	}
+	return line.freq < 10000 ? 'lsb' : 'usb';
 }
 
 /**
@@ -450,6 +474,7 @@ function refresh_timer() {
 	params = compose_filter('cqdxInput', -1, params);
 	params = compose_filter('exclft8', 0, params);
 	params = compose_filter('exclft4', 0, params);
+	params = compose_filter('adxo', 0, params);
 
 
 	delete params_sv['lr'];  //remove line row number, for future param comparison	

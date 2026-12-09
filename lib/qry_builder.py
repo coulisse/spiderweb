@@ -2,6 +2,8 @@
 # Every value coming from the client MUST be passed as a bound parameter ("?"),
 # never concatenated. Only values read from the local json files are inlined.
 
+import re
+
 MAX_CALLSIGN_LEN = 14  # size of spotter / spotcall columns
 
 SPOT_SELECT = (
@@ -17,13 +19,39 @@ def find_id_json(json_object, name):
 
 
 def _is_callsign(value):
-    return isinstance(value, str) and 0 < len(value) <= MAX_CALLSIGN_LEN
+    if not isinstance(value, str) or not 0 < len(value) <= MAX_CALLSIGN_LEN:
+        return False
+    return not _has_wildcard(value) or bool(WILDCARD_CALLSIGN.match(value))
 
 
 def _to_int(value):
     """Return value as a non negative integer, or None if it isn't one."""
     text = str(value)
     return int(text) if text.isascii() and text.isdigit() else None
+
+
+WILDCARD_CALLSIGN = re.compile(r"^[A-Za-z0-9/*?-]{1,14}$")
+
+
+def _has_wildcard(value):
+    return "*" in value or "?" in value
+
+
+def _like(value):
+    """Pattern for LIKE: * is any sequence of characters, ? is one character (issue #48)."""
+    escaped = value.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return escaped.replace("*", "%").replace("?", "_")
+
+
+def _callsign_condition(column, values):
+    """SQL condition and parameters for exact callsigns and for callsigns with wildcards."""
+    exact = [v for v in values if not _has_wildcard(v)]
+    patterns = [_like(v) for v in values if _has_wildcard(v)]
+    conditions = []
+    if exact:
+        conditions.append(column + " IN (" + ",".join("?" * len(exact)) + ")")
+    conditions += [column + " LIKE ?" for _ in patterns]
+    return "(" + " OR ".join(conditions) + ")", exact + patterns
 
 
 def _between(freq):
@@ -36,15 +64,17 @@ def query_build_callsign(logger, callsign):
         logger.warning("invalid callsign")
         return NO_QUERY
 
+    pattern = _like(callsign) if _has_wildcard(callsign) else callsign
+    operator = " LIKE ?" if _has_wildcard(callsign) else " = ?"
     query_string = (
-        "(" + SPOT_SELECT + " WHERE spotter = ? ORDER BY rowid desc limit 10)"
+        "(" + SPOT_SELECT + " WHERE spotter" + operator + " ORDER BY rowid desc limit 10)"
         " UNION "
-        "(" + SPOT_SELECT + " WHERE spotcall = ? ORDER BY rowid desc limit 10);"
+        "(" + SPOT_SELECT + " WHERE spotcall" + operator + " ORDER BY rowid desc limit 10);"
     )
-    return query_string, (callsign, callsign)
+    return query_string, (pattern, pattern)
 
 
-def query_build(logger, parameters, band_frequencies, modes_frequencies, continents_cq):
+def query_build(logger, parameters, band_frequencies, modes_frequencies, continents_cq, adxo_calls=()):
     """Return (query, params) for the spot list, according to the filters."""
     try:
         # Last rowid fetched by front end
@@ -59,8 +89,18 @@ def query_build(logger, parameters, band_frequencies, modes_frequencies, contine
             if not isinstance(dxcalls, list) or not all(map(_is_callsign, dxcalls)):
                 logger.warning("invalid dx callsign list")
                 return NO_QUERY
-            query_string += " AND spotcall IN (" + ",".join("?" * len(dxcalls)) + ")"
-            params += dxcalls
+            condition, values = _callsign_condition("spotcall", dxcalls)
+            query_string += " AND " + condition
+            params += values
+
+        # only the stations of the announced DX operations (issue #61)
+        if parameters.get("adxo"):
+            calls = [c for c in adxo_calls if _is_callsign(c) and not _has_wildcard(c)]
+            if calls:
+                query_string += " AND spotcall IN (" + ",".join("?" * len(calls)) + ")"
+                params += calls
+            else:
+                query_string += " AND 1 = 0"
 
         # bands: decoding frequencies with json file
         bands = [

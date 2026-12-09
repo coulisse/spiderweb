@@ -107,6 +107,15 @@ The utility will perform the following operations:
 
 **Note:** You may need to adapt the default band and mode mappings within the Python script (`SPIDERWEB_BAND_MAP` and `SPIDERWEB_MODE_MAP`) if your Dxspider configuration uses different names or definitions.
 
+#### Upgrade
+
+Your configuration, users and data are in the `local` folder, which is not part of the repository: you can update the code with `git pull`, they are not touched.
+```console
+foo@bar:~/spiderweb$ git pull
+foo@bar:~/spiderweb$ uv sync --locked --no-dev
+```
+then restart the application (for example `sudo systemctl restart spiderweb`). With Docker, pull the new image and recreate the container.
+
 ### Configuration  
 
 All your settings are in `local/cfg/config.json`. The `local` folder is created at the first start of the application: until you save your configuration, the values of `local/cfg/config.json.template` are used.
@@ -146,6 +155,7 @@ After the login, the menu bar shows the links *Admin* and *Logout*.
 | `mail` | address shown to who wants to connect a node |
 | `telnet.telnet_host`, `telnet.telnet_port` | telnet access of your cluster, shown in the pages and used to read the connected users |
 | `telnet.telnet_user`, `telnet.telnet_password` | account used to read the connected users (see [Telnet](#telnet)); the password is optional |
+| `websdr_url` | WebSDR opened by the headphones icon of each spot (optional). `{freq}` is replaced by the frequency in kHz and `{mode}` by `usb`, `lsb` or `cw`. Set it to an empty text to hide the icon |
 | `menu.menu_list` | menu entries: `label`, `link` and `external` (`true` for links to other sites) |
 
 Changes are applied without restarting; the list of connected users is updated at the next reading (every 7 minutes).
@@ -307,6 +317,13 @@ For SSL, I'm using [Cloudflare](https://www.cloudflare.com/). This is a free ser
 <img src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/docker/docker-original.svg" alt="Docker logo" width="96">
 
 Read the [Docker usage guide](docs/docker.md).
+
+### Filters
+
+- **DX Call(s)** accepts wildcards: `*` stands for any characters and `?` for one character, for example `OE5*` or `K1?`. The same works in the *callsign* search box of the menu bar.
+- **Only announced DX operations** shows only the spots of the stations announced on [NG3K](https://www.ng3k.com/misc/adxo.html).
+- The click on the mode of a spot (FT8, CW...) sets the **Mode** filter. *CW* and *PHONE* do not include the digital segments of the bands.
+- The settings of the filters are kept in a cookie; the *Reset* button deletes it.
 
 ### Mobile
 This application is designed for desktop and mobile phone. It is a [PWA](https://en.wikipedia.org/wiki/Progressive_web_app), so it could be installed and used like an app on mobile.

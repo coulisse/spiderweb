@@ -32,7 +32,7 @@
 		<form method="POST" id="form-filters" enctype="application/x-www-form-urlencoded">
 			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
 			<strong>DX Call(s)</strong>
-			<select  id="dxcalls" data-placeholder="Choose callsign" autocomplete="off" multiple>
+			<select  id="dxcalls" data-placeholder="Callsign, wildcards * and ?" autocomplete="off" multiple>
 				{% for item in dx_calls %}
 				<option>{{item}}</option>
 				{% endfor %}
@@ -58,6 +58,9 @@
 			<div class="excl-container">
 				<input type="checkbox" id="exclft8"/><label for="exclft8"> Excl FT8</label>
 				<input type="checkbox" id="exclft4"/><label for="exclft4"> Excl FT4</label>
+			</div>
+			<div class="excl-container">
+				<input type="checkbox" id="adxo"/><label for="adxo"> Only announced DX operations</label>
 			</div>			
 			<p></p>
 			<div class="row">

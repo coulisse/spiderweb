@@ -33,3 +33,37 @@ def spot_mode(comment, freq, modes_frequencies):
         if any(r["min"] <= freq < r["max"] for r in ranges.get(mode_id, ())):
             return label
     return ""
+
+
+EPSILON = 0.001  # kHz, the frequencies of the filter are inclusive (BETWEEN)
+
+
+def _subtract(ranges, holes):
+    """The parts of the ranges that are outside of the holes."""
+    for hole in holes:
+        pieces = []
+        for r in ranges:
+            if hole["max"] < r["min"] or hole["min"] > r["max"]:
+                pieces.append(r)
+                continue
+            if r["min"] < hole["min"]:
+                pieces.append({"min": r["min"], "max": round(hole["min"] - EPSILON, 3)})
+            if r["max"] > hole["max"]:
+                pieces.append({"min": round(hole["max"] + EPSILON, 3), "max": r["max"]})
+        ranges = pieces
+    return ranges
+
+
+def exclusive_modes(modes_frequencies):
+    """CW and PHONE without the digital segments, so that the filter CW does not show FT8 spots (issue #40).
+
+    In cfg/modes.json the bands of CW and PHONE contain the digital sub-bands.
+    """
+    ranges = {item["id"]: item["freq"] for item in modes_frequencies["modes"]}
+    digital = [r for mode_id in ("digi", "digi-ft8", "digi-ft4") for r in ranges.get(mode_id, ())]
+    result = []
+    for item in modes_frequencies["modes"]:
+        if item["id"] in ("cw", "phone"):
+            item = {**item, "freq": _subtract(list(item["freq"]), digital)}
+        result.append(item)
+    return {**modes_frequencies, "modes": result}

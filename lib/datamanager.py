@@ -1,7 +1,7 @@
 import json
 
 import lib.constants as CONST
-from lib.spotmode import spot_mode
+from lib.spotmode import spot_mode, exclusive_modes
 from lib.adxo import get_adxo_events
 from lib.qry import query_manager
 from lib.cty import prefix_table
@@ -54,7 +54,7 @@ class DataManager:
             self.band_frequencies = json.load(json_bands)
 
         with open(CONST.MODES) as json_modes:
-            self.modes_frequencies = json.load(json_modes)
+            self.modes_frequencies = exclusive_modes(json.load(json_modes))
 
         with open(CONST.CONTINENTS) as json_continents:
             self.continents_cq = json.load(json_continents)
@@ -85,7 +85,8 @@ class DataManager:
                 query_string, params = query_build_callsign(self.logger, parameters['callsign'])
             else:
                 self.logger.debug('Searching with other filters')
-                query_string, params = query_build(self.logger, parameters, self.band_frequencies, self.modes_frequencies, self.continents_cq)
+                query_string, params = query_build(self.logger, parameters, self.band_frequencies, self.modes_frequencies, self.continents_cq,
+                                                  [e.get('callsign') for e in self.adxo_events or []])
 
             if not query_string:
                 return []
@@ -134,5 +135,7 @@ class DataManager:
 
     def increment_visitor_count(self, request_environ, remote_addr):
         """Increments visitor count based on IP."""
-        user_ip = request_environ.get('HTTP_X_FORWARDED_FOR') or request_environ.get('HTTP_X_REAL_IP') or remote_addr
+        # behind a proxy the address of the visitor is in a header; the first of a list is the visitor
+        user_ip = (request_environ.get('HTTP_CF_CONNECTING_IP') or request_environ.get('HTTP_X_FORWARDED_FOR')
+                   or request_environ.get('HTTP_X_REAL_IP') or remote_addr or '').split(',')[0].strip()
         self.visits[user_ip] = self.visits.get(user_ip, 0) + 1

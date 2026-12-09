@@ -10,7 +10,7 @@
         },
 	"mycallsign":"XXXXXX",
     "mail":"foo@bar.com",
-    "enable_cq_filter":"n",
+    "websdr_url": "http://websdr.ewi.utwente.nl:8901/?tune={freq}{mode}",
     "telnet": {
         "telnet_host": "mysite",
         "telnet_port": "7300",
