@@ -1,9 +1,11 @@
 """Creation of the Flask application."""
 import datetime
 import os
+import re
 
 import flask
 from flask import request, redirect, url_for, flash
+from markupsafe import Markup, escape
 from flask_login import LoginManager, current_user
 from flask_minify import minify
 from flask_wtf.csrf import CSRFProtect
@@ -66,6 +68,11 @@ def create_app(logger, config=None, data_manager=None, background_tasks=None, us
     return app
 
 
+def code_spans(text):
+    """Text with `words` between backticks shown in <code>; everything else is escaped."""
+    return Markup(re.sub(r"`([^`]+)`", r"<code>\1</code>", str(escape(text))))
+
+
 def _root_path():
     return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
@@ -88,6 +95,8 @@ def _setup_templates(app, ctx):
     app.jinja_env.trim_blocks = True
     app.jinja_env.lstrip_blocks = True
     app.jinja_env.filters['timestamp_utc'] = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime('%Y-%m-%d %H:%M')
+
+    app.jinja_env.filters['code_spans'] = code_spans
 
     @app.context_processor
     def inject_site_data():

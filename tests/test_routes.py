@@ -54,6 +54,11 @@ class FakeData:
         self.reinitialised = True
 
 
+class FakePrefixes:
+    def find(self, callsign):
+        return {"country": "Italy", "iso": "it", "match": callsign[:3]}
+
+
 class FakeBackground:
     whoj = {}
 
@@ -70,7 +75,8 @@ def services(tmp_path, monkeypatch):
     monkeypatch.setattr(user_manager_module, "USER_DB_FILE", str(tmp_path / "users.txt"))
     monkeypatch.setattr(registrations_module, "REGISTRATIONS_FILE", str(tmp_path / "registrations.json"))
     data = FakeData()
-    data.heatmap_cbp = data.bar_graph_spm = FakeSection()
+    data.heatmap_cbp = data.bar_graph_spm = data.line_graph_st = data.bubble_graph_hb = data.geo_graph_wdsl = FakeSection()
+    data.pfxt = FakePrefixes()
     return {"config": FakeConfig(), "data_manager": data, "background_tasks": FakeBackground(),
             "user_manager": UserManager(), "registrations": RegistrationManager()}
 
@@ -391,3 +397,53 @@ def test_session_hours_must_be_a_reasonable_number(value):
     cfg = json.loads(json.dumps(CONFIG))
     cfg["session_hours"] = value
     assert validate_config(cfg)
+
+
+# --- OpenAPI ---
+
+def test_openapi_document_and_page(client):
+    spec = client.get("/openapi.json")
+    assert spec.status_code == 200 and spec.mimetype == "application/json"
+    document = spec.get_json()
+    assert document["openapi"].startswith("3.") and document["info"]["version"]
+    page = client.get("/api.html")
+    assert page.status_code == 200
+    body = page.get_data(as_text=True)
+    assert "/spotlist" in body and "/openapi.json" in body and "curl -X POST" in body
+
+
+def test_every_documented_route_exists_and_no_json_route_is_missing(app, client):
+    document = client.get("/openapi.json").get_json()
+    documented = {(path, method.upper()) for path, item in document["paths"].items() for method in item}
+    real = {(rule.rule, method) for rule in app.url_map.iter_rules() for method in rule.methods - {"HEAD", "OPTIONS"}}
+    assert documented <= real
+    # the JSON routes of the site: the pages and the administration are not part of the API
+    api_endpoints = {"spotlist", "find_callsign_api", "get_heatmap_data", "get_dx_spots_per_month", "get_dx_spots_trend",
+                     "get_dx_hour_band", "get_world_dx_spots_live"}
+    api_routes = {(rule.rule, method) for rule in app.url_map.iter_rules() if rule.endpoint in api_endpoints
+                  for method in rule.methods - {"HEAD", "OPTIONS"}}
+    assert api_routes == documented
+
+
+def test_the_examples_of_the_document_are_accepted_by_the_site(client):
+    document = client.get("/openapi.json").get_json()
+    for path, item in document["paths"].items():
+        for method, op in item.items():
+            body = (op.get("requestBody") or {}).get("content", {}).get("application/json", {})
+            examples = [e["value"] for e in (body.get("examples") or {}).values()] or ([body["example"]] if "example" in body else [])
+            for example in examples or [None]:
+                if method == "get":
+                    response = client.get(path, query_string={"c": "IU1BOW"})
+                else:
+                    response = client.post(path, json=example if example is not None else {})
+                assert response.status_code in (200, 204), (path, example, response.status_code)
+
+
+def test_the_enumerations_follow_the_configuration(client):
+    schemas = client.get("/openapi.json").get_json()["components"]["schemas"]
+    assert schemas["SpotFilter"]["properties"]["dx_re"]["items"]["enum"] == ["EU"]
+
+
+def test_code_spans_are_shown_as_code_and_the_rest_is_escaped():
+    from lib.web import code_spans
+    assert str(code_spans("use `a<b` or <script>")) == "use <code>a&lt;b</code> or &lt;script&gt;"

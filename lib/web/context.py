@@ -1,10 +1,11 @@
 """The services shared by the routes, and what the pages have in common."""
 import json
 
-from flask import render_template
+from flask import render_template, request, current_app
 
 from lib.config_schema import mask_secrets
 from lib.forms import UserForm
+from lib.web.openapi import build_spec
 
 
 class AppContext:
@@ -58,3 +59,13 @@ class AppContext:
                                menu_list=cfg["menu"]["menu_list"] if cfg else [],
                                cfg=json.dumps(mask_secrets(cfg) if cfg else cfg, indent=2),
                                visits=len(self.data_manager.visits))
+
+    def openapi_spec(self):
+        """OpenAPI description of the JSON routes, with the bands, modes and continents of this site."""
+        data = self.data_manager
+        title = "Spiderweb API" + (f" of {self.cfg['mycallsign']}" if self.cfg else "")
+        return build_spec(
+            current_app.config["VERSION"], title, request.host_url.rstrip("/"),
+            bands=[b["id"] for b in data.band_frequencies.get("bands", [])],
+            modes=[m["id"] for m in data.modes_frequencies.get("modes", [])],
+            continents=[c["id"] for c in data.continents_cq.get("continents", [])])

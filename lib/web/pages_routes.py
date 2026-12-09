@@ -6,6 +6,8 @@ import requests
 import xmltodict
 from flask import request, flash, url_for
 
+from lib.web.openapi import operations
+
 import lib.constants as CONST
 
 # pages that must not be in the sitemap
@@ -92,6 +94,12 @@ def register_routes(app, ctx):
             continents=ctx.data_manager.continents_cq,
             bands=ctx.data_manager.band_frequencies,
         )
+
+    @app.route("/api.html", methods=["GET"])
+    def api_page():
+        spec = ctx.openapi_spec()
+        return ctx.render_page("api.html", "the API page", operations=operations(spec),
+                               info=spec["info"], server_url=spec["servers"][0]["url"])
 
     @app.route('/sitemap.xml')
     def sitemap():

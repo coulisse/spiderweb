@@ -42,6 +42,7 @@ Release: v2.6
 - new `session_hours` setting (default 12): the logins expire; changing or resetting a password ends the sessions opened with the old one (everybody has to log in once after this update)
 - JSON routes answer with the `application/json` type, and refuse a missing or wrong input with a 400 error instead of a 500
 - the tests run in CI (GitHub Actions) on every push and pull request
+- documented API: `/openapi.json` (OpenAPI 3.0) and the page `/api.html`, with the filters, the answers and `curl` examples; a test checks that the document and the routes stay in step
 - new `proxy_hops` setting: behind reverse proxies the real address and protocol of the visitor are used (login limit, visitor counter, *Secure* cookie and HSTS over https); the `X-Forwarded-*` headers are ignored when it is 0
 - the charts data are refreshed by one shared mechanism: an error of the database no longer stops the refresh for ever, and the previous data are kept
 - `webapp.py` is split in the package `lib/web` (application factory `create_app()`, routes by subject, security headers); the routes are tested with Flask's test client

@@ -27,6 +27,7 @@
             {"label":"Propagation", "link": "/propagation.html","external": false},     
             {"label": "Band plan",  "link": "/bandplan.html","external": false},                       
             {"label":"Sources", "link": "https://github.com/coulisse/spiderweb/" , "external": true},    
+            {"label":"API", "link": "/api.html", "external": false},
             {"label":"Cookies", "link": "/cookies.html", "external": false},
             {"label":"Privacy", "link": "/privacy.html", "external": false}
             ]

@@ -17,6 +17,10 @@ def register_routes(app, ctx, csrf):
             return flask.Response(status=500)
         return json_response(ctx.data_manager.spotquery(parameters))
 
+    @app.route("/openapi.json", methods=["GET"])
+    def openapi_json():
+        return json_response(ctx.openapi_spec())
+
     @app.route("/callsign", methods=["GET"])
     def find_callsign_api():
         callsign = request.args.get("c", "")

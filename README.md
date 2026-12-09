@@ -354,6 +354,8 @@ This application is designed for desktop and mobile phone. It is a [PWA](https:/
 
 ### API
 
+All the JSON routes used by the pages (spots with filters, country of a callsign, data of the charts) are documented with **OpenAPI**: the page `/api.html` of your site shows them with examples, and `/openapi.json` is the document, to be loaded in Swagger Editor, Postman or a code generator. The bands, modes and continents of your configuration are in it. The page is in the default menu of new installations; to add it to an existing one, add `{"label":"API", "link": "/api.html", "external": false}` to `menu.menu_list`.
+
 **Country of a callsign**
 
 You can retrive some information about a callsign with **callsign**; for example:  [www.iu1bow.it/callsign?c=IU1BOW](https://www.iu1bow.it/callsign?c=IU1BOW)
