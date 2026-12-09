@@ -15,7 +15,8 @@ from flask_login import LoginManager, login_user, logout_user, login_required, c
 import lib.constants as CONST
 from lib.bandplan import BandPlan
 from lib.util import copy_missing, check_create_path, is_local_path
-from lib.user_manager import UserManager
+from lib.password_policy import check_password
+from lib.user_manager import UserManager, password_change_required
 from lib.forms import LoginForm, ChangePasswordForm, UserForm
 from lib.datamanager import DataManager
 from lib.backgroundtaskmanager import BackgroundTaskManager
@@ -109,16 +110,13 @@ class FlaskApp:
         def load_user(user_id):
             return self.user_manager.get_user_by_id(user_id)
 
-        admin_user = self.user_manager.get_user_by_username(CONST.DEFAULT_ADMIN_USERNAME)
-        if not admin_user:
-            self.logger.warning(f"Creating default administrator user '{CONST.DEFAULT_ADMIN_USERNAME}'.")
-            success, message = self.user_manager.add_user(
-                CONST.DEFAULT_ADMIN_USERNAME, CONST.DEFAULT_ADMIN_PASSWORD, "admin", must_change_password=True
-            )
-            if success:
-                self.logger.info(message)
-            else:
-                self.logger.error(f"Error creating default admin user: {message}")
+        self.user_manager.ensure_admin(CONST.DEFAULT_ADMIN_USERNAME, CONST.DEFAULT_ADMIN_PASSWORD)
+
+        @self.app.before_request
+        def force_password_change():
+            if password_change_required(current_user, request.endpoint):
+                flash('You must change your password before using the administration.', 'danger')
+                return redirect(url_for('change_password'))
 
     def get_nonce(self):
         """Generates and returns a nonce for inline scripts."""
@@ -161,13 +159,14 @@ class FlaskApp:
         @login_required
         def change_password():
             form = ChangePasswordForm()
+            form.current_username = current_user.username
             if form.validate_on_submit():
                 old_password = form.old_password.data
                 new_password = form.new_password.data
                 if not self.user_manager.verify_user(current_user.username, old_password):
                     flash('Old password is not correct.', 'danger')
                     return render_template('change_password.html', form=form, inline_script_nonce=self.get_nonce())
-                success, message = self.user_manager.update_user_password(current_user.username, new_password, set_must_change_false=True)
+                success, message = self.user_manager.update_user_password(current_user.username, new_password)
                 if success:
                     flash('Password changed successfully! Please log in again with your new password.', 'success')
                     logout_user()
@@ -213,7 +212,7 @@ class FlaskApp:
                 username = form.username.data
                 password = form.password.data
                 profile = form.profile.data
-                success, message = self.user_manager.add_user(username, password, profile)
+                success, message = self.user_manager.add_user(username, password, profile, must_change_password=True)
                 if success:
                     flash(f'User "{username}" added successfully.', 'success')
                 else:
@@ -252,8 +251,12 @@ class FlaskApp:
                 return redirect(url_for('admin_dashboard'))
 
             new_password = request.form.get('new_password_for_' + username)
-            if new_password:
-                success, message = self.user_manager.update_user_password(username, new_password, set_must_change_false=False)
+            reason = check_password(new_password, username) if new_password else None
+            if reason:
+                flash(reason, 'danger')
+            elif new_password:
+                # the user will have to choose a new one at the next login
+                success, message = self.user_manager.update_user_password(username, new_password, must_change_password=True)
                 if success:
                     flash(f'Password for "{username}" updated successfully.', 'success')
                 else:
@@ -268,6 +271,11 @@ class FlaskApp:
         def admin_update_user_profile(username):
             if current_user.profile != 'admin':
                 flash('You do not have permission to perform this action.', 'danger')
+                return redirect(url_for('admin_dashboard'))
+
+            # keeps at least one administrator: the one who is working
+            if username == current_user.username:
+                flash('You cannot change your own profile!', 'danger')
                 return redirect(url_for('admin_dashboard'))
 
             new_profile = request.form.get('new_profile_for_' + username)

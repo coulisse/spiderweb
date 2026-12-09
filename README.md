@@ -107,35 +107,45 @@ The utility will perform the following operations:
 
 ### Configuration  
 
-In the path `spiderweb/local/cfg/` rename `config.json.template` in `config.json`:
-```console
-foo@bar:~$ mv config.json.template config.json
-```
-then edit it and set the user and password of your database, the menu items, and other stuffs (callsign, mail address...).
-There is also a specific parameter, named "enable_cq_filter" used to enable the CQ Zone filtering.
+All your settings are in `local/cfg/config.json`. The `local` folder is created at the first start of the application: until you save your configuration, the values of `local/cfg/config.json.template` are used.
 
-Othewhise, if you prefer, you could use a utility to edit your configuration and menu. Go in "script" folder and run ./config.sh
+Spiderweb is configured from the web, with the **administration page**.
 
-```console
-foo@bar:~$ cd scripts
-foo@bar:~$ ./config.sh
+#### Administration page
 
-*** DxSpider configuration ***
-Configuration file loaded from: ../local/cfg/config.json
+1. Start the application (see [Run test](#run-test) or [Production](#production)).
+2. Open `/login` on your site (for example `http://localhost:5000/login`), or use the *Login* link in the menu bar.
+3. Log in as `admin` with the initial password `password`. You have to change it before using the administration: do it **immediately**, since anybody can know the initial one. Then log in again.
+4. Open `/admin`.
 
-   h:  help
-   vc: view config.
-   ec: edit config.
-   vm: view menu
-   em: edit menu
-   s:  save
-   t:  load config. from template
+From the administration page you can:
+- **edit the configuration**: change the JSON in the *Configuration* box and press *Update*. This creates `local/cfg/config.json`. Keep all the keys of the template: only the JSON syntax is checked;
+- **manage the users**: add, delete, change password or profile. Only the *Administrator* profile can use the administration page; the *Standard User* has no additional functions at the moment. Usernames have 4-20 characters: letters, numbers, dot, dash and underscore. Users created by an administrator, or whose password is reset by an administrator, must choose a new password at the first login.
 
-   x:  exit
+After the login, the menu bar shows the links *Admin* and *Logout*.
 
-Make your choice: 
+**Password rules** (NIST SP 800-63B): at least 15 characters (up to 128), any character allowed. A passphrase of some words is the best choice. Composition rules (uppercase, digits, symbols) are not required, since they lead to predictable passwords; instead the common passwords (like `password` or `qwerty`) and the ones containing the username are refused.
 
-```
+> **Important**
+> - From another machine use **HTTPS**: over plain HTTP the browser does not keep the login session (`localhost` is an exception in most browsers).
+> - You cannot delete your own user or change your own profile. If at startup there is no administrator at all, `admin` is created with the initial password.
+> - Sessions are closed when the application restarts.
+
+**Forgotten password**: another administrator can set a new one. If there is none, stop the application, delete from `local/data/users.txt` the lines of the administrators (those containing `:admin:`) and start it again: `admin` is created with the initial password.
+
+#### Parameters
+
+| **Key** | **Description** |
+|---------|-----------------|
+| `mysql.host`, `mysql.user`, `mysql.passwd`, `mysql.db` | the database where DXSpider writes the spots. A user with read only privileges is enough |
+| `timer.interval` | refresh time of the spot list, in milliseconds |
+| `mycallsign` | callsign of your node, shown in the pages |
+| `mail` | address shown to who wants to connect a node |
+| `telnet.telnet_host`, `telnet.telnet_port` | telnet access of your cluster, shown in the pages and used to read the connected users |
+| `telnet.telnet_user`, `telnet.telnet_password` | account used to read the connected users (see [Telnet](#telnet)); the password is optional |
+| `menu.menu_list` | menu entries: `label`, `link` and `external` (`true` for links to other sites) |
+
+Changes are applied without restarting; the list of connected users is updated at the next reading (every 7 minutes).
 
 **The `local` Directory**
 
@@ -151,16 +161,16 @@ This structure allows you to personalize your installation and update the projec
 - When you update the project, the `local` folder is not overwritten, so you can keep your custom settings and data.
 
 
-**Telnet** (for the list of connected users/nodes)
+#### Telnet
+(for the list of connected users/nodes)
 
-With other necessary settings set up your spiderweb *telnet_user* Callsign and *telnet_password* in /local/cfg/config.json
+With other necessary settings set up your spiderweb *telnet_user* Callsign and *telnet_password* in the configuration of the administration page
 ```console
 "telnet_host": "mysite",  
 "telnet_port": "7300",  
 "telnet_user": "myuser_call",  
 "telnet_password": "myuser_call_password"  
 ```   
-Restart of the spiderweb application is needed for the changes to take effect.  
 
 **For a user to be assigned a password**, the SYSOP needs to use the command bellow **on the DX Spider Cluster**.   
 Password is not propagated across the network for security reasons. Use the command without brackets with a strong password e.g. SET/PASSWORD AB1CD 1234  

@@ -82,7 +82,7 @@
                                     <form method="POST" action="{{ url_for('admin_update_user_password', username=user.username) }}" class="flex-grow-1">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                                         <div class="input-group">
-                                            <input type="password" name="new_password_for_{{ user.username }}" placeholder="New Password" required minlength="6" class="form-control form-control-sm">
+                                            <input type="password" name="new_password_for_{{ user.username }}" placeholder="New password (min. 15 characters)" required minlength="15" class="form-control form-control-sm">
                                             <button type="submit" class="btn btn-warning btn-sm">Change Pass</button>
                                         </div>
                                     </form>

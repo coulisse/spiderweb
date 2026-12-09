@@ -33,6 +33,15 @@ class User(UserMixin):
             'must_change_password': self.must_change_password
         }
 
+PROFILES = ("user", "admin")
+
+
+def password_change_required(user, endpoint):
+    """True if the user must change the password before using this endpoint."""
+    return bool(endpoint and endpoint.startswith("admin")
+                and user.is_authenticated and user.must_change_password)
+
+
 class UserManager:
     def __init__(self):
         self._ensure_user_file_exists()
@@ -165,6 +174,15 @@ class UserManager:
             logger.error(f"Failed to add user '{username}'.")
             return False, "Error adding user."
 
+    def ensure_admin(self, username, password):
+        """Create the default administrator, only if there is no administrator at all."""
+        if any(user.profile == "admin" for user in self.get_all_users()):
+            return
+        logger.warning(f"No administrator found: creating the default user '{username}'.")
+        success, message = self.add_user(username, password, "admin", must_change_password=True)
+        if not success:
+            logger.error(f"Error creating default admin user: {message}")
+
     def verify_user(self, username, password):
         users = self._read_users_from_file()
         user = users.get(username)
@@ -174,7 +192,7 @@ class UserManager:
         logger.warning(f"Login attempt failed for user: {username}")
         return None
 
-    def update_user_password(self, username, new_password, set_must_change_false=True):
+    def update_user_password(self, username, new_password, must_change_password=False):
         users = self._read_users_from_file()
         user = users.get(username)
         if not user:
@@ -182,8 +200,7 @@ class UserManager:
             return False, "User not found."
 
         user.password_hash = generate_password_hash(new_password)
-        if set_must_change_false:
-            user.must_change_password = False # Reset the flag after password change
+        user.must_change_password = must_change_password
 
         if self._write_users_to_file(users):
             logger.info(f"Password for user '{username}' updated successfully.")
@@ -199,6 +216,8 @@ class UserManager:
             logger.warning(f"Attempt to change profile for non-existent user: {username}")
             return False, "User not found."
         
+        if new_profile not in PROFILES:
+            return False, "Unknown profile."
         user.profile = new_profile
 
         if self._write_users_to_file(users):

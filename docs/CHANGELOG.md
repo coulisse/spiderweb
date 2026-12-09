@@ -19,7 +19,15 @@ Release: v2.6
 - added unit tests
 - **the dependencies are managed only with uv** (`pyproject.toml` and `uv.lock`): `requirements.txt` has been removed, pip is no longer supported
 - fixed `webapp.py` failing when run directly
-- fixed config.sh and dx2sp_bands-modes.py: they now write in local/cfg, read by the application
+- fixed dx2sp_bands-modes.py: it now writes in local/cfg, read by the application
+- **removed the config.sh utility**: the configuration is done from the administration page
+- security: the initial password must be changed before using the administration
+- security: the default admin user is created only if there is no administrator
+- administrators cannot change their own profile
+- new password policy following NIST SP 800-63B: at least 15 characters, no composition rules, common passwords refused; also applied when an administrator sets a password, which now has to be changed at the next login
+- usernames: 4-20 characters, only letters, numbers, dot, dash and underscore (the ':' character corrupted the users file)
+- removed the unused *Editor* profile
+- Login, Admin and Logout links in the menu bar
 - scripts can be run from any folder
 - upgraded flag icon css
 - upgraded tom select css and js
