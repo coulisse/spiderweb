@@ -8,6 +8,11 @@
 	{{ super() }}
 	{% endblock %}				
 </head>
+{% block navtools %}
+<button type="button" id="btn-sound" class="btn btn-link nav-link px-2 text-white-50" aria-label="sound for new spots" aria-pressed="false" title="Sound for new spots: off">
+	<i class="bi-volume-mute-fill fs-5"></i>
+</button>
+{% endblock %}
 {% block titles %}
 <h1 class="display-4 text-white">WEB DX Cluster</h1>
 <p class="lead text-light">Spots list</p>
@@ -19,10 +24,6 @@
 			aria-label="filter" data-bs-toggle="collapse" data-bs-target="#collapseFilters">
 			<span class="bi-funnel-fill" role="button" aria-label="funnel-fill"></span>
 		</button>
-		<button class="btn btn-secondary btn-sm" type="button" id="btn-sound" aria-label="sound" aria-pressed="false" title="Sound for new spots: off">
-			<span class="bi-volume-mute-fill"></span>
-		</button>
-		<button class="btn btn-success btn-sm" type="button" id="mode-chip" aria-label="remove the mode filter" title="Show all the modes" hidden></button>
 	</div>
 </div>
 <div class="row  mx-auto">
@@ -47,10 +48,12 @@
 			<div class="row">
 				<strong>Mode</strong>
 			</div>
-			<select class="form-select overflow-hidden" id="mode" size="3" multiple>
+			<select class="form-select overflow-hidden" id="mode" size="5" multiple>
 				<option selected value="cw">CW</option>
 				<option selected value="phone">PHONE</option>
 				<option selected value="digi">DIGI</option>
+				<option selected value="digi-ft8">FT8</option>
+				<option selected value="digi-ft4">FT4</option>
 			</select>
 			<div class="excl-container">
 				<input type="checkbox" id="exclft8"/><label for="exclft8"> Excl FT8</label>

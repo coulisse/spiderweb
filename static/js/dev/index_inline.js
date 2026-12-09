@@ -15,11 +15,10 @@ show_sound_state();
 //browsers play audio only after a user action: the first click unlocks it
 document.addEventListener('pointerdown', () => { if (sound_enabled()) get_audio(); });
 document.getElementById('btn-sound').addEventListener('click', toggle_sound);
-document.getElementById('mode-chip').addEventListener('click', () => tb.setModeFilter(''));
 document.getElementById('bodyspot').addEventListener('click', (event) => {
 	const label = event.target.closest('.spot-mode');
 	if (label) {
-		tb.setModeFilter(tb.mode_filter === label.textContent ? '' : label.textContent);
+		filter_by_mode(label.textContent);
 	}
 });
 var myRefresh = setInterval(refresh_timer, timer_interval_json);

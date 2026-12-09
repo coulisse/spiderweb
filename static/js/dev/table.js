@@ -7,7 +7,6 @@ class table_builder {
 		this.selector = selector;
 		this.current_data = [];
 		this.first_time = true;
-		this.mode_filter = ''; //mode selected by clicking on the label of a spot
 	}
 	/**
 	 * @return last_rowid {integer} the last rowid 
@@ -24,26 +23,6 @@ class table_builder {
 			}
 		}
 		return last_rowid;
-	}
-
-	/**
-	 * Show only the spots of the selected mode; an empty value shows all
-	 * @param mode {string} the mode, ie. FT8
-	 */
-	setModeFilter(mode) {
-		this.mode_filter = mode;
-		this.applyModeFilter();
-	}
-
-	applyModeFilter() {
-		document.getElementById(this.selector).querySelectorAll('tr').forEach(row => {
-			row.hidden = this.mode_filter !== '' && row.dataset.mode !== this.mode_filter;
-		});
-		const chip = document.getElementById('mode-chip');
-		if (chip) {
-			chip.hidden = this.mode_filter === '';
-			chip.textContent = 'Mode: ' + this.mode_filter + ' ✕';
-		}
 	}
 
 	resetData() {
@@ -106,13 +85,13 @@ class table_builder {
 		const td_freq = document.createElement('td');
 		td_freq.appendChild(span_freq);
 
-		//mode of the spot, a click on it filters the list (idea from the wifi75/spiderweb fork)
+		//mode of the spot, a click on it sets the Mode filter (idea from the wifi75/spiderweb fork)
 		if (line.mode) {
 			row.dataset.mode = line.mode;
 			const span_mode = document.createElement('span');
 			span_mode.className = 'badge text-bg-secondary spot-mode ms-1';
 			span_mode.role = 'button';
-			span_mode.title = 'Show only ' + line.mode;
+			span_mode.title = 'Filter by ' + line.mode;
 			span_mode.textContent = line.mode;
 			td_freq.appendChild(span_mode);
 		}
@@ -279,7 +258,6 @@ class table_builder {
 
 			//replace current data with merge
 			this.current_data = merge_data;
-			this.applyModeFilter();
 
 			var popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'));
 			var popoverList = popoverTriggerList.map(function (popoverTriggerEl) {
@@ -376,6 +354,30 @@ function delete_filters() {
 }
 
 /**
+ * Mode filter of the side panel to use for the mode written in a spot.
+ * The modes without their own frequencies (FM, RTTY...) belong to the group of their band plan
+ */
+const MODE_TO_FILTER = { CW: 'cw', SSB: 'phone', FM: 'phone', FT8: 'digi-ft8', FT4: 'digi-ft4' };
+
+/**
+ * A click on the mode of a spot selects only that mode in the Mode filter of the side panel,
+ * a second click on the same mode selects all the modes again
+ *
+ * @param mode {string} the mode written in the spot, ie. FT8
+ */
+function filter_by_mode(mode) {
+	const select = document.getElementById('mode');
+	const wanted = MODE_TO_FILTER[mode] || 'digi';
+	const selected = [].filter.call(select.options, option => option.selected).map(option => option.value);
+	const only_this = selected.length === 1 && selected[0] === wanted;
+	[].forEach.call(select.options, option => {
+		option.selected = only_this || option.value === wanted;
+	});
+	save_filters();
+	refresh_timer();
+}
+
+/**
  * Function to filter spot when pressed the search button on filter
  * This function trigger the search, also triggered by timer
  */
@@ -443,7 +445,7 @@ function refresh_timer() {
 	params = compose_filter('band', 14, params);
 	params = compose_filter('de_re', 7, params);
 	params = compose_filter('dx_re', 7, params);
-	params = compose_filter('mode', 3, params);
+	params = compose_filter('mode', document.getElementById('mode').options.length, params);
 	params = compose_filter('cqdeInput', -1, params);
 	params = compose_filter('cqdxInput', -1, params);
 	params = compose_filter('exclft8', 0, params);
@@ -545,7 +547,9 @@ function show_sound_state() {
 	const button = document.getElementById('btn-sound');
 	button.setAttribute('aria-pressed', on);
 	button.title = on ? 'Sound for new spots: on' : 'Sound for new spots: off';
-	button.firstElementChild.className = on ? 'bi-volume-up-fill' : 'bi-volume-mute-fill';
+	button.firstElementChild.className = (on ? 'bi-volume-up-fill' : 'bi-volume-mute-fill') + ' fs-5';
+	button.classList.toggle('text-white', on);
+	button.classList.toggle('text-white-50', !on);
 }
 
 /**
