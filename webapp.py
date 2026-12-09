@@ -16,7 +16,7 @@ import lib.constants as CONST
 from lib.bandplan import BandPlan
 from lib.util import copy_missing, check_create_path, is_local_path
 from lib.login_throttle import LoginThrottle
-import secrets as _secrets
+from lib.secret_key import load_secret_key
 import urllib.parse
 from lib.password_policy import check_password
 from lib.session import SessionInterface
@@ -54,6 +54,26 @@ except Exception as e:
     logger = logging.getLogger(__name__)
     logger.error("Error loading log configuration from file (%s): %s. Using basic error logging.", CONST.INI_CONFIG, e)
 
+MAX_CALLSIGN_LENGTH = 30
+MAX_CONTINENT_LENGTH = 10
+
+
+def json_response(data, status=200):
+    """JSON with the right content type (the keys keep their order: the charts rely on it)."""
+    return flask.Response(json.dumps(data), status=status, mimetype="application/json")
+
+
+def json_or_204(data):
+    """The data as JSON, or "no content" when there is nothing to show."""
+    if data is None or len(data) == 0:
+        return flask.Response(status=204)
+    return json_response(data)
+
+
+def json_error(message, status):
+    return json_response({"error": message}, status)
+
+
 class FlaskApp:
     """Main Flask application class."""
     def __init__(self, logger):
@@ -70,7 +90,7 @@ class FlaskApp:
 
     def _setup_app(self):
         """Sets up Flask application configurations."""
-        self.app.config["SECRET_KEY"] = secrets.token_hex(16)
+        self.app.config["SECRET_KEY"] = load_secret_key(CONST.SECRET_KEY_FILE)
         self.app.config.update(
             SESSION_COOKIE_HTTPONLY=True,
             SESSION_COOKIE_SAMESITE="Strict",
@@ -230,7 +250,7 @@ class FlaskApp:
                 return redirect(url_for('admin_dashboard'))
             # temporary password, shown once to the administrator: the user has to change it at the first login
             while True:
-                password = _secrets.token_urlsafe(12)
+                password = secrets.token_urlsafe(12)
                 if check_password(password, entry['callsign']) is None:
                     break
             success, message = self.user_manager.add_user(entry['callsign'], password, 'user', must_change_password=True)
@@ -416,13 +436,13 @@ class FlaskApp:
         @self.app.route("/spotlist", methods=["POST"])
         @self.csrf.exempt
         def spotlist():
-            self.logger.debug(request.json)
-            if self.app_config_manager.cfg is not None:
-                response_data = self.data_manager.spotquery(request.json)
-                response = flask.Response(json.dumps(response_data))
-            else:
-                response = flask.Response(status=500)
-            return response
+            parameters = request.get_json(silent=True)
+            if not isinstance(parameters, dict):
+                return json_error("A JSON object is required", 400)
+            self.logger.debug(parameters)
+            if self.app_config_manager.cfg is None:
+                return flask.Response(status=500)
+            return json_response(self.data_manager.spotquery(parameters))
 
         @self.app.route("/", methods=["GET"])
         @self.app.route("/index.html", methods=["GET"])
@@ -616,7 +636,9 @@ class FlaskApp:
 
         @self.app.route("/callsign", methods=["GET"])
         def find_callsign_api():
-            callsign = request.args.get("c")
+            callsign = request.args.get("c", "")
+            if not callsign.strip() or len(callsign) > MAX_CALLSIGN_LENGTH:
+                return json_error("Parameter c is not a valid callsign", 400)
             response = self.data_manager.pfxt.find(callsign)
             if response is None:
                 response = flask.Response(status=204)
@@ -625,54 +647,31 @@ class FlaskApp:
         @self.app.route("/plot_get_heatmap_data", methods=["POST"])
         @self.csrf.exempt
         def get_heatmap_data():
-            continent = request.json['continent']
-            self.logger.debug(request.get_json())
-            data = self.data_manager.heatmap_cbp.get_data(continent)
-            response = flask.Response(json.dumps(data))
-            self.logger.debug(response)
-            if data is None or len(data) == 0:
-                response = flask.Response(status=204)
-            return response
+            parameters = request.get_json(silent=True)
+            continent = parameters.get("continent") if isinstance(parameters, dict) else None
+            if not isinstance(continent, str) or not 0 < len(continent) <= MAX_CONTINENT_LENGTH:
+                return json_error("A continent is required", 400)
+            return json_or_204(self.data_manager.heatmap_cbp.get_data(continent))
 
         @self.app.route("/plot_get_dx_spots_per_month", methods=["POST"])
         @self.csrf.exempt
         def get_dx_spots_per_month():
-            data = self.data_manager.bar_graph_spm.get_data()
-            response = flask.Response(json.dumps(data))
-            self.logger.debug(response)
-            if data is None or len(data) == 0:
-                response = flask.Response(status=204)
-            return response
+            return json_or_204(self.data_manager.bar_graph_spm.get_data())
 
         @self.app.route("/plot_get_dx_spots_trend", methods=["POST"])
         @self.csrf.exempt
         def get_dx_spots_trend():
-            data = self.data_manager.line_graph_st.get_data()
-            response = flask.Response(json.dumps(data))
-            self.logger.debug(response)
-            if data is None or len(data) == 0:
-                response = flask.Response(status=204)
-            return response
+            return json_or_204(self.data_manager.line_graph_st.get_data())
 
         @self.app.route("/plot_get_hour_band", methods=["POST"])
         @self.csrf.exempt
         def get_dx_hour_band():
-            data = self.data_manager.bubble_graph_hb.get_data()
-            response = flask.Response(json.dumps(data))
-            self.logger.debug(response)
-            if data is None or len(data) == 0:
-                response = flask.Response(status=204)
-            return response
+            return json_or_204(self.data_manager.bubble_graph_hb.get_data())
 
         @self.app.route("/plot_get_world_dx_spots_live", methods=["POST"])
         @self.csrf.exempt
         def get_world_dx_spots_live():
-            data = self.data_manager.geo_graph_wdsl.get_data()
-            response = flask.Response(json.dumps(data))
-            self.logger.debug(response)
-            if data is None or len(data) == 0:
-                response = flask.Response(status=204)
-            return response
+            return json_or_204(self.data_manager.geo_graph_wdsl.get_data())
 
         @self.app.route("/csp-reports", methods=['POST'])
         @self.csrf.exempt

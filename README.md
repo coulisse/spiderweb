@@ -229,6 +229,9 @@ Re-enter new password:
 Password changed  
 ```
 
+#### Secret key of the sessions
+The key that signs the sessions is created the first time the application starts and saved in `local/data/secret_key` (readable only by its owner), so the logins survive a restart. To use your own key, for example with several instances, set the `SPIDERWEB_SECRET_KEY` environment variable to a random text of at least 32 characters. Do not share or commit it: anybody who knows it can forge a session.
+
 ### Run test
 Now, you can run your web application with the following command:
 ```console

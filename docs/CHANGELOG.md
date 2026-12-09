@@ -38,6 +38,9 @@ Release: v2.6
 - issue #91: headphones icon on every spot that opens a WebSDR tuned on the spot (configurable with `websdr_url`, and hidden with `websdr_enabled: false`; enabled by default). Idea from the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV)
 - issue #96: the visitor counter counts the first address of `X-Forwarded-For` (and of `CF-Connecting-IP`), so it works behind a proxy that sends a list of addresses
 - issue #84: documented how to upgrade with `git pull`
+- the secret key of the sessions is saved in `local/data/secret_key` (or taken from the `SPIDERWEB_SECRET_KEY` variable), so the logins survive a restart
+- JSON routes answer with the `application/json` type, and refuse a missing or wrong input with a 400 error instead of a 500
+- the tests run in CI (GitHub Actions) on every push and pull request
 - removed the obsolete `enable_cq_filter` key from the configuration template
 - the UTC time of the spots is now in a real table cell (it was a `div` directly inside the row). The problem was noticed in the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV)
 - the site can be used also with plain http: the session cookie is marked *Secure* only over https (before, the login did not work over http)

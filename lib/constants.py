@@ -9,6 +9,7 @@ LOCAL_CFG = LOCAL+'/cfg'
 LOCAL_DATA = LOCAL+'/data'
 LOCAL_LOG = LOCAL+'/log'
 CFG_JSON = LOCAL_CFG+"/config.json"
+SECRET_KEY_FILE = LOCAL_DATA+"/secret_key"
 CFG_JSON_TEMPLATE = CFG_JSON+".template"
 BANDS = LOCAL_CFG+"/bands.json"
 MODES = LOCAL_CFG+"/modes.json"
