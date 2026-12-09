@@ -129,7 +129,8 @@ After the login, the menu bar shows the links *Admin* and *Logout*.
 **Password rules** (NIST SP 800-63B): at least 15 characters (up to 128), any character allowed. A passphrase of some words is the best choice. Composition rules (uppercase, digits, symbols) are not required, since they lead to predictable passwords; instead the common passwords (like `password` or `qwerty`) and the ones containing the username are refused.
 
 > **Important**
-> - From another machine use **HTTPS**: over plain HTTP the browser does not keep the login session (`localhost` is an exception in most browsers).
+> - Spiderweb works both with **http** and with **https**. With plain http the password of the login travels unencrypted: if the site is reachable from the Internet, or from a network you don't trust, put it behind HTTPS (for example with a reverse proxy or Cloudflare). Over https the session cookie is also marked *Secure*; behind a proxy that terminates https the application sees http, so the cookie is not marked.
+> - After 5 failed logins in 15 minutes the address is blocked for the following 15 minutes, even with the right password. Behind a reverse proxy all the visitors have the address of the proxy, so they share the count of the failures.
 > - You cannot delete your own user or change your own profile. If at startup there is no administrator at all, `admin` is created with the initial password.
 > - Sessions are closed when the application restarts.
 

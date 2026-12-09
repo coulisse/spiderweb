@@ -15,7 +15,9 @@ from flask_login import LoginManager, login_user, logout_user, login_required, c
 import lib.constants as CONST
 from lib.bandplan import BandPlan
 from lib.util import copy_missing, check_create_path, is_local_path
+from lib.login_throttle import LoginThrottle
 from lib.password_policy import check_password
+from lib.session import SessionInterface
 from lib.user_manager import UserManager, password_change_required
 from lib.forms import LoginForm, ChangePasswordForm, UserForm
 from lib.datamanager import DataManager
@@ -67,10 +69,12 @@ class FlaskApp:
         """Sets up Flask application configurations."""
         self.app.config["SECRET_KEY"] = secrets.token_hex(16)
         self.app.config.update(
-            SESSION_COOKIE_SECURE=True,
-            SESSION_COOKIE_HTTPONLY=False,
+            SESSION_COOKIE_HTTPONLY=True,
             SESSION_COOKIE_SAMESITE="Strict",
         )
+        # "Secure" only over https, so that the site can also be used with plain http
+        self.app.session_interface = SessionInterface()
+        self.login_throttle = LoginThrottle()
 
         try:
             with open(CONST.VERSION_FILE, "r") as version_file:
@@ -134,8 +138,15 @@ class FlaskApp:
             if form.validate_on_submit():
                 username = form.username.data
                 password = form.password.data
+                client = request.remote_addr
+                wait = self.login_throttle.retry_after(client)
+                if wait:
+                    self.logger.warning(f"Login refused for {client}: too many failed attempts.")
+                    flash(f'Too many failed attempts. Try again in {-(-wait // 60)} minute(s).', 'danger')
+                    return render_template('login.html', form=form, inline_script_nonce=self.get_nonce()), 429
                 user = self.user_manager.verify_user(username, password)
                 if user:
+                    self.login_throttle.success(client)
                     login_user(user)
                     self.logger.info(f"User {username} logged in successfully.")
                     flash('Login successful!', 'success')
@@ -144,6 +155,7 @@ class FlaskApp:
                     next_page = request.args.get('next')
                     return redirect(next_page if is_local_path(next_page) else url_for('spots'))
                 else:
+                    self.login_throttle.failure(client)
                     flash('Login failed. Check your username and password.', 'danger')
                     self.logger.warning(f"Login attempt failed for username: {username}")
             return render_template('login.html', form=form, inline_script_nonce=self.get_nonce())
@@ -583,7 +595,8 @@ class FlaskApp:
 
         @self.app.after_request
         def add_security_headers(resp):
-            resp.headers["Strict-Transport-Security"] = "max-age=1000"
+            if request.is_secure:  # browsers ignore it over http
+                resp.headers["Strict-Transport-Security"] = "max-age=31536000"
             resp.headers["X-Xss-Protection"] = "1; mode=block"
             resp.headers["X-Frame-Options"] = "SAMEORIGIN"
             resp.headers["X-Content-Type-Options"] = "nosniff"

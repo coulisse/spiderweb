@@ -64,7 +64,7 @@ local/
 
 ```
 
-At startup, any default file missing from `local/cfg` (bands, modes, continents, countries, log settings and `config.json.template`) is copied there from the image. You don't need to provide a `config.json`: without it the application starts with the values of `config.json.template`. Log in at `/login` as `admin` (initial password `password`, to be changed at the first login) and save your configuration from the administration page, which creates `local/cfg/config.json`. Do it right after the first start, and use HTTPS when connecting from another machine, otherwise the browser does not keep the login session.
+At startup, any default file missing from `local/cfg` (bands, modes, continents, countries, log settings and `config.json.template`) is copied there from the image. You don't need to provide a `config.json`: without it the application starts with the values of `config.json.template`. Log in at `/login` as `admin` (initial password `password`, to be changed at the first login) and save your configuration from the administration page, which creates `local/cfg/config.json`. Do it right after the first start. The application also works with plain http, but then the login password travels unencrypted: from another machine prefer HTTPS (for example with a reverse proxy).
 
 > **Important:**  
 > Everything stored in `local` is **never overwritten** when you update the Docker image or restart/recreate the container.  

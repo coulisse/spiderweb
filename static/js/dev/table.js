@@ -227,7 +227,10 @@ class table_builder {
 			div_date_time.appendChild(p_date);
 		}
 
-		row.appendChild(div_date_time);
+		//a div is not valid directly inside a row: it needs its own cell (fix seen in the wifi75/spiderweb fork)
+		const td_date_time = document.createElement('td');
+		td_date_time.appendChild(div_date_time);
+		row.appendChild(td_date_time);
 
 		//Finally append the row created to the table
 		return row;

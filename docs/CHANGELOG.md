@@ -27,6 +27,11 @@ Release: v2.6
 - new password policy following NIST SP 800-63B: at least 15 characters, no composition rules, common passwords refused; also applied when an administrator sets a password, which now has to be changed at the next login
 - usernames: 4-20 characters, only letters, numbers, dot, dash and underscore (the ':' character corrupted the users file)
 - removed the unused *Editor* profile
+- the UTC time of the spots is now in a real table cell (it was a `div` directly inside the row). The problem was noticed in the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV)
+- the site can be used also with plain http: the session cookie is marked *Secure* only over https (before, the login did not work over http)
+- the session cookie is no longer readable by JavaScript (HttpOnly)
+- login: after 5 failed attempts from the same address in 15 minutes, that address is blocked for 15 minutes
+- the HSTS header is sent only over https, with a duration of one year
 - a country missing in `cfg/country.json` no longer empties the whole spot list: the spot gets the generic flag and a single warning is logged. Taken from the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV)
 - the mode of each spot (FT8, FT4, CW, SSB...) is shown near the frequency; a click on it shows only the spots of that mode, a click on the green button removes the filter. Idea from the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV), written again using the band plan of `cfg/modes.json`
 - optional beep for the new spots, with an on/off button near the filters (off by default, kept in the `spiderweb_sound` cookie). Idea from the forks wifi75/spiderweb (Tiziano Cassone, IU3CYV) and 9M2PJU/spiderweb, written again
