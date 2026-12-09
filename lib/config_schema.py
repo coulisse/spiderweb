@@ -5,6 +5,7 @@ MASK = "********"
 SECRETS = (("mysql", "passwd"), ("telnet", "telnet_password"))
 LIMITS = {"mycallsign": 20, "mail": 100, "websdr_url": 500, "label": 50, "link": 300, "host": 255, "text": 100}
 MIN_TIMER_MS = 1000
+MAX_PROXY_HOPS = 5
 
 
 def _text(errors, where, value, maxlen, required=True):
@@ -49,6 +50,9 @@ def validate_config(cfg):
     for flag in ("registration_enabled", "websdr_enabled"):
         if flag in cfg and not isinstance(cfg[flag], bool):
             errors.append(f"{flag}: must be true or false")
+    hops = cfg.get("proxy_hops", 0)
+    if isinstance(hops, bool) or not isinstance(hops, int) or not 0 <= hops <= MAX_PROXY_HOPS:
+        errors.append(f"proxy_hops: a number of reverse proxies between 0 and {MAX_PROXY_HOPS}")
     if "websdr_url" in cfg:
         _text(errors, "websdr_url", cfg["websdr_url"], LIMITS["websdr_url"], required=False)
         if cfg["websdr_url"] and not cfg["websdr_url"].startswith(("http://", "https://")):

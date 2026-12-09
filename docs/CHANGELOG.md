@@ -41,6 +41,8 @@ Release: v2.6
 - the secret key of the sessions is saved in `local/data/secret_key` (or taken from the `SPIDERWEB_SECRET_KEY` variable), so the logins survive a restart
 - JSON routes answer with the `application/json` type, and refuse a missing or wrong input with a 400 error instead of a 500
 - the tests run in CI (GitHub Actions) on every push and pull request
+- new `proxy_hops` setting: behind reverse proxies the real address and protocol of the visitor are used (login limit, visitor counter, *Secure* cookie and HSTS over https); the `X-Forwarded-*` headers are ignored when it is 0
+- the charts data are refreshed by one shared mechanism: an error of the database no longer stops the refresh for ever, and the previous data are kept
 - `webapp.py` is split in the package `lib/web` (application factory `create_app()`, routes by subject, security headers); the routes are tested with Flask's test client
 - the nonce of the inline scripts is now one for each request (it was shared by all the requests); removed the obsolete `X-XSS-Protection` header
 - fixed: the error page shown when the configuration is not loaded did not exist (HTTP 500); `/offline.html` was not served; a spot request without the last row number failed; `/register` was listed in the sitemap even when disabled

@@ -34,7 +34,10 @@ def register_routes(app, ctx, csrf):
         continent = parameters.get("continent") if isinstance(parameters, dict) else None
         if not isinstance(continent, str) or not 0 < len(continent) <= MAX_CONTINENT_LENGTH:
             return json_error("A continent is required", 400)
-        return json_or_204(ctx.data_manager.heatmap_cbp.get_data(continent))
+        data = ctx.data_manager.heatmap_cbp.get_data(continent)
+        if data is None:
+            return json_error("Unknown continent", 400)
+        return json_or_204(data)
 
     @app.route("/plot_get_dx_spots_per_month", methods=["POST"])
     @csrf.exempt

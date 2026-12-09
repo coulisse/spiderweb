@@ -32,7 +32,7 @@ class FakeConfig:
 class FakeData:
     visits = {}
     adxo_events = []
-    continents_cq = {"continents": []}
+    continents_cq = {"continents": [{"id": "EU"}]}
     band_frequencies = {"bands": []}
     modes_frequencies = {"modes": []}
     spotted = None
@@ -60,6 +60,8 @@ class FakeBackground:
 
 class FakeSection:
     def get_data(self, *args):
+        if args and args[0] != "EU":
+            return None
         return {}
 
 
@@ -269,6 +271,61 @@ def test_heatmap_refuses_a_wrong_continent(client, body):
     assert response.status_code == 400
 
 
+def test_heatmap_refuses_an_unknown_continent(client):
+    assert client.post("/plot_get_heatmap_data", json={"continent": "XX"}).status_code == 400
+
+
 def test_empty_chart_data_is_no_content(client):
     assert client.post("/plot_get_heatmap_data", json={"continent": "EU"}).status_code == 204
     assert client.post("/plot_get_dx_spots_per_month").status_code == 204
+
+
+# --- behind a reverse proxy ---
+
+def proxied_app(services, hops):
+    services["config"].cfg["proxy_hops"] = hops
+    app = create_app(logging.getLogger("test"), secret_key="k" * 40, bandplan=False, **services)
+    app.config["WTF_CSRF_ENABLED"] = False
+    return app
+
+
+def test_without_declared_proxies_the_forwarded_headers_are_ignored(app, services):
+    make_user(services, "iu1bow")
+    client = app.test_client()
+    for n in range(5):  # a forged header must not give a new address to the attacker
+        client.post("/login", data={"username": "iu1bow", "password": "wrong password here"},
+                    headers={"X-Forwarded-For": f"10.0.0.{n}"})
+    assert login(client, "iu1bow").status_code == 429
+
+
+def test_behind_a_proxy_each_visitor_has_its_own_login_limit(services):
+    make_user(services, "iu1bow")
+    client = proxied_app(services, 1).test_client()
+    for _ in range(5):
+        client.post("/login", data={"username": "iu1bow", "password": "wrong password here"},
+                    headers={"X-Forwarded-For": "203.0.113.7"})
+    blocked = client.post("/login", data={"username": "iu1bow", "password": GOOD_PASSWORD},
+                          headers={"X-Forwarded-For": "203.0.113.7"})
+    other = client.post("/login", data={"username": "iu1bow", "password": GOOD_PASSWORD},
+                        headers={"X-Forwarded-For": "198.51.100.9"})
+    assert blocked.status_code == 429 and other.status_code == 302
+
+
+def test_behind_an_https_proxy_the_cookie_is_secure(services):
+    make_user(services, "iu1bow")
+    client = proxied_app(services, 1).test_client()
+    response = client.post("/login", data={"username": "iu1bow", "password": GOOD_PASSWORD},
+                           headers={"X-Forwarded-Proto": "https"})
+    assert "Secure" in response.headers["Set-Cookie"]
+    assert "Strict-Transport-Security" in response.headers
+    plain = proxied_app(services, 1).test_client().post(
+        "/login", data={"username": "iu1bow", "password": GOOD_PASSWORD})
+    assert "Secure" not in plain.headers["Set-Cookie"]
+
+
+@pytest.mark.parametrize("value", [-1, 6, "1", True, 1.5])
+def test_proxy_hops_must_be_a_small_number(value):
+    from lib.config_schema import validate_config
+    cfg = json.loads(json.dumps(CONFIG))
+    cfg["proxy_hops"] = value
+    assert validate_config(cfg)

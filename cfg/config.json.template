@@ -10,6 +10,7 @@
         },
 	"mycallsign":"XXXXXX",
     "mail":"foo@bar.com",
+    "proxy_hops": 0,
     "registration_enabled": false,
     "websdr_enabled": true,
     "websdr_url": "http://websdr.ewi.utwente.nl:8901/?tune={freq}{mode}",

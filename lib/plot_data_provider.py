@@ -6,29 +6,20 @@ import threading
 import time
 #from lib.qry import query_manager
 import pandas as pd
-import json
 
 # -----------------------------------------------------------------------------------
 # Base class (as template for other classes)
 # -----------------------------------------------------------------------------------
 class BaseDataProvider:
+    """Keeps in memory the data of a chart and refreshes them periodically.
 
-    # glb_data is used for store and return informations to within get_data method
-    global glb_data
-    global glb_last_refresh
-    global glb_response
+    A subclass sets RESPONSE_KEY and REFRESH_SECONDS and implements _build(), which queries the
+    database and returns the data. A failed refresh keeps the previous data and is retried at the
+    next period (before, one error stopped the refresh for ever).
+    """
 
-    # refresh is used to refetch data from db and store in memory. you can define a
-    # time for refresh
-    def refresh(self):
-        self.logger.info("Class: %s refresh data", self.__class__.__name__)
-        return {}
-
-    # return data to the caller
-    def get_data(self):
-        self.glb_response = {}
-        self.glb_response.update({"last_refresh": self.glb_last_refresh})
-        return self.glb_response
+    REFRESH_SECONDS = 15 * 60
+    RESPONSE_KEY = "data"
 
     # constructor: you have to pass logger, continent list and bands (for frequencies)
     # this method call the first refresh
@@ -38,9 +29,30 @@ class BaseDataProvider:
         self.qm = qm
         self.continents = continents
         self.bands = bands
+        self.glb_data = {}
+        self.glb_last_refresh = None
         self.refresh()
         self.logger.info("Class: %s init end", self.__class__.__name__)
-        return
+
+    def _build(self):
+        raise NotImplementedError
+
+    # refresh is used to refetch data from db and store in memory
+    def refresh(self):
+        self.logger.info("Class: %s refresh data", self.__class__.__name__)
+        try:
+            self.glb_data = self._build()
+            self.glb_last_refresh = time.time()
+        except Exception:
+            self.logger.exception("Class: %s refresh failed, keeping the previous data", self.__class__.__name__)
+        finally:
+            timer = threading.Timer(self.REFRESH_SECONDS, self.refresh)
+            timer.daemon = True  # does not keep the process alive
+            timer.start()
+
+    # return data to the caller
+    def get_data(self):
+        return {"last_refresh": self.glb_last_refresh, self.RESPONSE_KEY: self.glb_data}
 
 
 # -----------------------------------------------------------------------------------
@@ -157,27 +169,23 @@ class ContinentsBandsProvider(BaseDataProvider):
         self.logger.debug(cartesian_product)
         return cartesian_product
 
-    def refresh(self):
-        super().refresh()
+    RESPONSE_KEY = "band activity"
+
+    def _build(self):
         lcl_data = {}
         qry_data = self.__load_data(self.bands, self.continents)
-        for i, item in enumerate(self.continents["continents"]):
+        for item in self.continents["continents"]:
             continent = item["id"]
-            data_de = self.__normalize_continent(
+            lcl_data[continent] = self.__normalize_continent(
                 qry_data, continent, self.continents["continents"], self.bands["bands"]
             )
-            lcl_data.update({continent: data_de})
-
-        self.glb_data = lcl_data
-        self.glb_last_refresh = time.time()
-
-        threading.Timer(15 * 60, self.refresh).start()  # periodic refresh: set time
-        return
+        return lcl_data
 
     def get_data(self, continent_filter):
-        super().get_data()
-        self.glb_response.update({"band activity": self.glb_data[continent_filter]})
-        return self.glb_response
+        """Data of a continent; None if it is not one of the configured continents."""
+        if continent_filter not in self.glb_data:
+            return None
+        return {"last_refresh": self.glb_last_refresh, self.RESPONSE_KEY: self.glb_data[continent_filter]}
 
 
 # -----------------------------------------------------------------------------------
@@ -261,31 +269,15 @@ class SpotsPerMounthProvider(BaseDataProvider):
 
         return data
 
-    def refresh(self):
-        super().refresh()
+    RESPONSE_KEY = "spots_per_month"
+    REFRESH_SECONDS = 60 * 60 * 24
+
+    def _build(self):
         lcl_data = {}
-        qry_data = self.__load_data()
-
-        for i, item in enumerate(qry_data):
-            year_data = {"year_0": item[1], "year_1": item[2], "year_2": item[3]}
-            lcl_data.update({item[0]: year_data})
-
+        for item in self.__load_data():
+            lcl_data[item[0]] = {"year_0": item[1], "year_1": item[2], "year_2": item[3]}
         self.logger.debug(lcl_data)
-
-        self.glb_data = lcl_data
-        self.glb_last_refresh = time.time()
-
-        threading.Timer(
-            60 * 60 * 24, self.refresh
-        ).start()  # periodic refresh: set time
-        return
-
-    def get_data(
-        self,
-    ):
-        super().get_data()
-        self.glb_response.update({"spots_per_month": self.glb_data})
-        return self.glb_response
+        return lcl_data
 
 
 # -----------------------------------------------------------------------------------
@@ -330,30 +322,16 @@ class SpotsTrend(BaseDataProvider):
 
         return df
 
-    def refresh(self):
-        super().refresh()
-        qry_data = self.__load_data()
+    RESPONSE_KEY = "spots_trend"
+    REFRESH_SECONDS = 60 * 60 * 24
 
+    def _build(self):
         lcl_data = {}
-
         # iterate panda dataframe
-        for index, row in qry_data.iterrows():
-            lcl_data.update({str(index.date()): row["total"]})
-
+        for index, row in self.__load_data().iterrows():
+            lcl_data[str(index.date())] = row["total"]
         self.logger.debug(lcl_data)
-
-        self.glb_data = lcl_data
-        self.glb_last_refresh = time.time()
-
-        threading.Timer(
-            60 * 60 * 24, self.refresh
-        ).start()  # periodic refresh: set time
-        return
-
-    def get_data(self):
-        super().get_data()
-        self.glb_response.update({"spots_trend": self.glb_data})
-        return self.glb_response
+        return lcl_data
 
 
 # -----------------------------------------------------------------------------------
@@ -428,38 +406,21 @@ class HourBand(BaseDataProvider):
 
         return data
 
-    def refresh(self):
-        super().refresh()
+    RESPONSE_KEY = "hour_band"
+    REFRESH_SECONDS = 60 * 60 * 24
+
+    def _build(self):
         lcl_data = {}
-        qry_data = self.__load_data()
-
-        for i, j, k in qry_data:
-            if i not in lcl_data:
-                lcl_data[i] = {}
-            lcl_data[i].update({j: k})
-
+        for i, j, k in self.__load_data():
+            lcl_data.setdefault(i, {})[j] = k
         self.logger.debug(lcl_data)
-
-        self.glb_data = lcl_data
-        self.glb_last_refresh = time.time()
-
-        threading.Timer(
-            60 * 60 * 24, self.refresh
-        ).start()  # periodic refresh: set time
-        return
-
-    def get_data(self):
-        super().get_data()
-        self.glb_response.update({"hour_band": self.glb_data})
-        return self.glb_response
+        return lcl_data
 
 
 # -----------------------------------------------------------------------------------
 # Class for managing data for World DX SPOTS current activity
 # -----------------------------------------------------------------------------------
 class WorldDxSpotsLive(BaseDataProvider):
-
-    global glb_pfxt
 
     def __init__(self, logger, qm, pfxt):
         # Calling constructor of base class
@@ -520,29 +481,12 @@ class WorldDxSpotsLive(BaseDataProvider):
 
         return df_grp
 
-    def refresh(self):
-        super().refresh()
-        lcl_data = {}
+    RESPONSE_KEY = "world_dx_spots_live"
+    REFRESH_SECONDS = 5 * 60
+
+    def _build(self):
         qry_data = self.__load_data()
-
         self.logger.debug(qry_data)
-
-        lcl_data = []
-        for index, row in qry_data.iterrows():
-            record = dict(lat=row["lat"], lon=row["lon"], count=row["count"])
-            lcl_data.append(record)
-
+        lcl_data = [dict(lat=row["lat"], lon=row["lon"], count=row["count"]) for _, row in qry_data.iterrows()]
         self.logger.debug(lcl_data)
-
-        self.glb_data = lcl_data
-        self.glb_last_refresh = time.time()
-
-        threading.Timer(5 * 60, self.refresh).start()  # periodic refresh: set time
-        return
-
-    def get_data(self):
-        super().get_data()
-
-        self.glb_response.update({"world_dx_spots_live": self.glb_data})
-
-        return self.glb_response
+        return lcl_data

@@ -20,6 +20,7 @@ class AppContext:
         self.registrations = registrations
         self.login_throttle = login_throttle
         self.registration_throttle = registration_throttle
+        self.behind_proxy = False  # the proxies are declared in the configuration: remote_addr is the visitor
 
     @property
     def cfg(self):

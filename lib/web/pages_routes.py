@@ -18,7 +18,8 @@ def register_routes(app, ctx):
     @app.route("/", methods=["GET"])
     @app.route("/index.html", methods=["GET"])
     def spots():
-        ctx.data_manager.increment_visitor_count(request.environ, request.remote_addr)
+        # with declared proxies remote_addr is already the visitor: the headers are not trusted
+        ctx.data_manager.increment_visitor_count({} if ctx.behind_proxy else request.environ, request.remote_addr)
         if ctx.cfg is None:
             flash("Configuration not loaded. Please check server logs.", "danger")
         return ctx.render_page(

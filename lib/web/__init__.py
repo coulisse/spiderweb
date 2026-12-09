@@ -7,6 +7,7 @@ from flask import request, redirect, url_for, flash
 from flask_login import LoginManager, current_user
 from flask_minify import minify
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import lib.constants as CONST
 from lib.appconfig import AppConfig
@@ -39,6 +40,12 @@ def create_app(logger, config=None, data_manager=None, background_tasks=None, us
         registration_throttle=LoginThrottle(max_failures=3, window=3600),  # 3 requests per hour from an address
     )
     app.extensions["spiderweb"] = ctx
+    # behind reverse proxies the address and the protocol of the visitor come from the X-Forwarded-* headers;
+    # they are trusted only for the number of proxies declared in the configuration (proxy_hops)
+    hops = (config.cfg or {}).get("proxy_hops", 0)
+    if isinstance(hops, int) and hops > 0:
+        app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=hops)
+        ctx.behind_proxy = True
 
     app.config["SECRET_KEY"] = secret_key or load_secret_key(CONST.SECRET_KEY_FILE)
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict")

@@ -138,8 +138,8 @@ After the login, the menu bar shows the links *Admin* and *Logout*.
 **Password rules** (NIST SP 800-63B): at least 15 characters (up to 128), any character allowed. A passphrase of some words is the best choice. Composition rules (uppercase, digits, symbols) are not required, since they lead to predictable passwords; instead the common passwords (like `password` or `qwerty`) and the ones containing the username are refused.
 
 > **Important**
-> - Spiderweb works both with **http** and with **https**. With plain http the password of the login travels unencrypted: if the site is reachable from the Internet, or from a network you don't trust, put it behind HTTPS (for example with a reverse proxy or Cloudflare). Over https the session cookie is also marked *Secure*; behind a proxy that terminates https the application sees http, so the cookie is not marked.
-> - After 5 failed logins in 15 minutes the address is blocked for the following 15 minutes, even with the right password. Behind a reverse proxy all the visitors have the address of the proxy, so they share the count of the failures.
+> - Spiderweb works both with **http** and with **https**. With plain http the password of the login travels unencrypted: if the site is reachable from the Internet, or from a network you don't trust, put it behind HTTPS (for example with a reverse proxy or Cloudflare). Over https the session cookie is also marked *Secure*; behind a proxy that terminates https the cookie is marked only if you declare the proxy (see `proxy_hops` below).
+> - After 5 failed logins in 15 minutes the address is blocked for the following 15 minutes, even with the right password. Behind a reverse proxy all the visitors have the address of the proxy, so they would share the count of the failures: set `proxy_hops` (see below) so that the application uses the real address of the visitor.
 > - You cannot delete your own user or change your own profile. If at startup there is no administrator at all, `admin` is created with the initial password.
 > - Sessions are closed when the application restarts.
 
@@ -166,6 +166,7 @@ The account is only for this web site. If your DXSpider requires registered user
 | `mail` | address shown to who wants to connect a node |
 | `telnet.telnet_host`, `telnet.telnet_port` | telnet access of your cluster, shown in the pages and used to read the connected users |
 | `telnet.telnet_user`, `telnet.telnet_password` | account used to read the connected users (see [Telnet](#telnet)); the password is optional |
+| `proxy_hops` | number of reverse proxies in front of the application (default `0`, maximum 5; for example `1` for nginx, `2` for Cloudflare and nginx). With a value above 0 the address and the protocol of the visitor are taken from the `X-Forwarded-For` and `X-Forwarded-Proto` headers: the login limit and the visitor counter work for each visitor and the session cookie is marked *Secure* over https. Leave `0` if there is no proxy: otherwise anybody could forge those headers. A change needs a restart |
 | `registration_enabled` | `true` to let the visitors ask for an account at `/register` (default `false`, see [User registration](#user-registration)) |
 | `websdr_enabled` | `true` (default) shows the headphones icon on each spot, `false` hides it |
 | `websdr_url` | WebSDR opened by the headphones icon of each spot (optional, used when `websdr_enabled` is on). `{freq}` is replaced by the frequency in kHz and `{mode}` by `usb`, `lsb` or `cw`. Set it to an empty text to hide the icon |
@@ -316,6 +317,8 @@ server {
         include proxy_params;
         proxy_pass http://localhost:8080/;
         proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
 
