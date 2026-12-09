@@ -16,13 +16,13 @@ from lib.bandplan import BandPlan
 from lib.datamanager import DataManager
 from lib.login_throttle import LoginThrottle
 from lib.registrations import RegistrationManager
-from lib.secret_key import load_secret_key
 from lib.session import SessionInterface
 from lib.user_manager import UserManager, password_change_required
 from lib.web import admin_routes, api_routes, auth_routes, pages_routes
 from lib.web.context import AppContext
 from lib.web.helpers import get_nonce
 from lib.web.security import register_security_headers
+from lib.web.sessions import setup_sessions
 
 
 def create_app(logger, config=None, data_manager=None, background_tasks=None, user_manager=None,
@@ -47,7 +47,7 @@ def create_app(logger, config=None, data_manager=None, background_tasks=None, us
         app.wsgi_app = ProxyFix(app.wsgi_app, x_for=hops, x_proto=hops, x_host=hops)
         ctx.behind_proxy = True
 
-    app.config["SECRET_KEY"] = secret_key or load_secret_key(CONST.SECRET_KEY_FILE)
+    setup_sessions(app, ctx, secret_key)
     app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict")
     # "Secure" only over https, so that the site can also be used with plain http
     app.session_interface = SessionInterface()

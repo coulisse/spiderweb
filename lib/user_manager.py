@@ -1,5 +1,7 @@
 # lib/user_manager.py
 import fcntl
+import hashlib
+import hmac
 import os
 import time
 import logging
@@ -20,8 +22,13 @@ class User(UserMixin):
         # The 'is_active' property is handled by UserMixin and should not be set directly.
         self.must_change_password = must_change_password
 
+    def session_fingerprint(self):
+        """Changes when the password changes: the sessions opened before are not valid any more."""
+        return hashlib.sha256(self.password_hash.encode()).hexdigest()[:24]
+
     def get_id(self):
-        return str(self.id)
+        # the usernames cannot contain ':'
+        return f"{self.id}:{self.session_fingerprint()}"
 
     # This method is now only for internal logic, not for file writing in this format
     def to_dict(self):
@@ -150,8 +157,12 @@ class UserManager:
         return False
 
     def get_user_by_id(self, user_id):
-        # ID and username are the same for simplicity in this implementation
-        return self.get_user_by_username(user_id) 
+        """The user of a session: the id is 'username:fingerprint of the password', see User.get_id."""
+        username, _, fingerprint = str(user_id).partition(":")
+        user = self.get_user_by_username(username)
+        if user and fingerprint and hmac.compare_digest(fingerprint, user.session_fingerprint()):
+            return user
+        return None
 
     def get_user_by_username(self, username):
         users = self._read_users_from_file()

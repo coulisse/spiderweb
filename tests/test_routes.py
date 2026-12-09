@@ -329,3 +329,65 @@ def test_proxy_hops_must_be_a_small_number(value):
     cfg = json.loads(json.dumps(CONFIG))
     cfg["proxy_hops"] = value
     assert validate_config(cfg)
+
+
+# --- sessions: lifetime, rotation of the keys, change of password ---
+
+def test_a_session_ends_when_the_password_is_changed(app, services):
+    make_user(services, "iu1bow")
+    make_user(services, "iu1adm", "admin")
+    user, admin = app.test_client(), app.test_client()
+    login(user, "iu1bow")
+    login(admin, "iu1adm")
+    assert user.get("/change_password").status_code == 200
+    admin.post("/admin/update_user_password/iu1bow", data={"new_password_for_iu1bow": "another long passphrase 77"})
+    assert user.get("/change_password").status_code == 302  # the old session is not valid any more
+    assert admin.get("/admin").status_code == 200  # the administrator is not affected
+
+
+def test_a_cookie_with_the_old_format_is_not_accepted(app, services):
+    make_user(services, "iu1bow")
+    client = app.test_client()
+    with client.session_transaction() as session:
+        session["_user_id"] = "iu1bow"  # plain username, without the fingerprint of the password
+        session["_fresh"] = True
+    assert client.get("/change_password").status_code == 302
+
+
+def test_a_session_expires_after_session_hours(app, services, monkeypatch):
+    import time
+    make_user(services, "iu1bow")
+    services["config"].cfg["session_hours"] = 2
+    client = app.test_client()
+    login(client, "iu1bow")
+    assert client.get("/change_password").status_code == 200
+    real = time.time
+    monkeypatch.setattr(time, "time", lambda: real() + 3 * 3600)
+    assert client.get("/change_password").status_code == 302
+
+
+def test_a_session_survives_the_rotation_of_the_keys(services, tmp_path, monkeypatch):
+    import time
+    from lib import constants
+    monkeypatch.setattr(constants, "SECRET_KEY_FILE", str(tmp_path / "keys.json"))
+    app = create_app(logging.getLogger("test"), bandplan=False, **services)  # real key ring
+    app.config["WTF_CSRF_ENABLED"] = False
+    make_user(services, "iu1bow")
+    client = app.test_client()
+    login(client, "iu1bow")
+    first_key = app.config["SECRET_KEY"]
+
+    ring = app.extensions["spiderweb_keyring"]
+    real_clock, real_monotonic = ring.clock, time.monotonic
+    ring.clock = lambda: real_clock() + 31 * 86400
+    monkeypatch.setattr("lib.web.sessions.time.monotonic", lambda: real_monotonic() + 100000)
+    assert client.get("/change_password").status_code == 200  # still logged in
+    assert app.config["SECRET_KEY"] != first_key and app.config["SECRET_KEY_FALLBACKS"] == [first_key]
+
+
+@pytest.mark.parametrize("value", [0, -1, 721, "12", True, 1.5])
+def test_session_hours_must_be_a_reasonable_number(value):
+    from lib.config_schema import validate_config
+    cfg = json.loads(json.dumps(CONFIG))
+    cfg["session_hours"] = value
+    assert validate_config(cfg)

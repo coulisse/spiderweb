@@ -10,6 +10,7 @@
         },
 	"mycallsign":"XXXXXX",
     "mail":"foo@bar.com",
+    "session_hours": 12,
     "proxy_hops": 0,
     "registration_enabled": false,
     "websdr_enabled": true,

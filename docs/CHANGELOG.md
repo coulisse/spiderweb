@@ -38,7 +38,8 @@ Release: v2.6
 - issue #91: headphones icon on every spot that opens a WebSDR tuned on the spot (configurable with `websdr_url`, and hidden with `websdr_enabled: false`; enabled by default). Idea from the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV)
 - issue #96: the visitor counter counts the first address of `X-Forwarded-For` (and of `CF-Connecting-IP`), so it works behind a proxy that sends a list of addresses
 - issue #84: documented how to upgrade with `git pull`
-- the secret key of the sessions is saved in `local/data/secret_key` (or taken from the `SPIDERWEB_SECRET_KEY` variable), so the logins survive a restart
+- the secret keys of the sessions are saved in `local/data/secret_keys.json` (or taken from the `SPIDERWEB_SECRET_KEY` variable) and rotated every 30 days, keeping the old key while a session may still use it: the logins survive a restart and a rotation
+- new `session_hours` setting (default 12): the logins expire; changing or resetting a password ends the sessions opened with the old one (everybody has to log in once after this update)
 - JSON routes answer with the `application/json` type, and refuse a missing or wrong input with a 400 error instead of a 500
 - the tests run in CI (GitHub Actions) on every push and pull request
 - new `proxy_hops` setting: behind reverse proxies the real address and protocol of the visitor are used (login limit, visitor counter, *Secure* cookie and HSTS over https); the `X-Forwarded-*` headers are ignored when it is 0

@@ -166,6 +166,7 @@ The account is only for this web site. If your DXSpider requires registered user
 | `mail` | address shown to who wants to connect a node |
 | `telnet.telnet_host`, `telnet.telnet_port` | telnet access of your cluster, shown in the pages and used to read the connected users |
 | `telnet.telnet_user`, `telnet.telnet_password` | account used to read the connected users (see [Telnet](#telnet)); the password is optional |
+| `session_hours` | hours a login stays valid (default `12`, from 1 to 720); applied without a restart |
 | `proxy_hops` | number of reverse proxies in front of the application (default `0`, maximum 5; for example `1` for nginx, `2` for Cloudflare and nginx). With a value above 0 the address and the protocol of the visitor are taken from the `X-Forwarded-For` and `X-Forwarded-Proto` headers: the login limit and the visitor counter work for each visitor and the session cookie is marked *Secure* over https. Leave `0` if there is no proxy: otherwise anybody could forge those headers. A change needs a restart |
 | `registration_enabled` | `true` to let the visitors ask for an account at `/register` (default `false`, see [User registration](#user-registration)) |
 | `websdr_enabled` | `true` (default) shows the headphones icon on each spot, `false` hides it |
@@ -230,8 +231,11 @@ Re-enter new password:
 Password changed  
 ```
 
-#### Secret key of the sessions
-The key that signs the sessions is created the first time the application starts and saved in `local/data/secret_key` (readable only by its owner), so the logins survive a restart. To use your own key, for example with several instances, set the `SPIDERWEB_SECRET_KEY` environment variable to a random text of at least 32 characters. Do not share or commit it: anybody who knows it can forge a session.
+#### Sessions and secret keys
+- **Lifetime.** A session lasts `session_hours` hours from the login (default 12, from 1 to 720); then the login is asked again.
+- **Password.** When a password is changed or reset, the sessions opened with the old one stop working at once.
+- **Keys.** The keys that sign the sessions are created the first time the application starts and saved in `local/data/secret_keys.json` (readable only by its owner), so the logins survive a restart. Every 30 days a new key is created; the previous one is kept only as long as a session signed with it can still be alive, so nobody is logged out by the rotation. Do not share or commit the file: anybody who knows a key can forge a session.
+- **Your own key.** To use a fixed key, for example with several instances, set the `SPIDERWEB_SECRET_KEY` environment variable to a random text of at least 32 characters. It is then neither saved nor rotated.
 
 ### Run test
 Now, you can run your web application with the following command:

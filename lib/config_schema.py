@@ -6,6 +6,7 @@ SECRETS = (("mysql", "passwd"), ("telnet", "telnet_password"))
 LIMITS = {"mycallsign": 20, "mail": 100, "websdr_url": 500, "label": 50, "link": 300, "host": 255, "text": 100}
 MIN_TIMER_MS = 1000
 MAX_PROXY_HOPS = 5
+MAX_SESSION_HOURS = 720
 
 
 def _text(errors, where, value, maxlen, required=True):
@@ -50,6 +51,9 @@ def validate_config(cfg):
     for flag in ("registration_enabled", "websdr_enabled"):
         if flag in cfg and not isinstance(cfg[flag], bool):
             errors.append(f"{flag}: must be true or false")
+    hours = cfg.get("session_hours", 12)
+    if isinstance(hours, bool) or not isinstance(hours, int) or not 1 <= hours <= MAX_SESSION_HOURS:
+        errors.append(f"session_hours: a number of hours between 1 and {MAX_SESSION_HOURS}")
     hops = cfg.get("proxy_hops", 0)
     if isinstance(hops, bool) or not isinstance(hops, int) or not 0 <= hops <= MAX_PROXY_HOPS:
         errors.append(f"proxy_hops: a number of reverse proxies between 0 and {MAX_PROXY_HOPS}")
