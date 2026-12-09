@@ -14,6 +14,7 @@ dependencies = [
     "mariadb>=1.1.15",
     "pandas>=3.1.2",
     "requests>=2.34.2",
+    "sqlalchemy>=2.0.40",
     "svgwrite>=1.4.3",
     "telnetlib3>=5.0.3",
     "Werkzeug>=3.1.9",

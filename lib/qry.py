@@ -1,69 +1,69 @@
 # *****************************************************************************************
 # module used to make query to mariadb
 # *****************************************************************************************
-import mariadb as my
 import logging
+
 import pandas as pd
+from sqlalchemy import create_engine
+from sqlalchemy.engine import URL
 
 logger = logging.getLogger(__name__)
 
+
 class query_manager:
-    # connection definition
+    """Runs the queries on MariaDB. SQLAlchemy is used only for the connection and its pool (issue #82):
+    the queries stay in plain SQL, with "?" as placeholder for the bound parameters."""
+
     def __init__(self, cfg):
         self.__data = dict()
         self.__row_headers = dict()
-        self.__cnxpool = None
+        self.__engine = None
 
         try:
-            self.__cnxpool = my.ConnectionPool(
-                host=cfg["mysql"]["host"],
-                user=cfg["mysql"]["user"],
-                passwd=cfg["mysql"]["passwd"],
-                db=cfg["mysql"]["db"],
-                pool_name="spider_pool", # Il nome del pool
+            self.__engine = create_engine(
+                URL.create(
+                    "mariadb+mariadbconnector",
+                    username=cfg["mysql"]["user"],
+                    password=cfg["mysql"]["passwd"],
+                    host=cfg["mysql"]["host"],
+                    database=cfg["mysql"]["db"],
+                ),
                 pool_size=5,
-                pool_validation_interval=250
+                pool_pre_ping=True,   # a connection closed by the server is replaced
+                pool_recycle=1800,
             )
-            logger.info("DB connection pool 'spider_pool' created.")
+            logger.info("DB engine created (SQLAlchemy, mariadb connector).")
         except Exception as e:
-            logger.error(f"Error creating DB connection pool: {e}")
-            self.__cnxpool = None 
+            logger.error(f"Error creating the DB engine: {e}")
+            self.__engine = None
 
-    #used to close connection pool
+    # used to close the connection pool
     def close(self):
-        if self.__cnxpool:
+        if self.__engine is not None:
             try:
-                self.__cnxpool.close()
-                logger.info("DB connection pool 'spider_pool' closed.")
+                self.__engine.dispose()
+                logger.info("DB engine closed.")
             except Exception as e:
-                logger.warning(f"Error closing DB connection pool 'spider_pool': {e}")
+                logger.warning(f"Error closing the DB engine: {e}")
             finally:
-                self.__cnxpool = None 
+                self.__engine = None
 
     # normal query
     def qry(self, qs, params=()):
-        if self.__cnxpool is None:
-            logger.error("No DB connection pool available! Cannot execute query.")
+        self.__data = dict()
+        self.__row_headers = dict()
+        if self.__engine is None:
+            logger.error("No DB engine available! Cannot execute query.")
             self.__data = []
             self.__row_headers = []
             return
-        cnx = None
-        self.__data = dict()
-        self.__row_headers = dict()
         try:
-            cnx = self.__cnxpool.get_connection()
-            cursor = cnx.cursor()
-            cursor.execute(qs, params)
-            self.__data = cursor.fetchall()
-            self.__row_headers = [
-                x[0] for x in cursor.description
-            ]  # this will extract row headers
-            cursor.close()
+            with self.__engine.connect() as cnx:
+                result = cnx.exec_driver_sql(qs, tuple(params))
+                self.__data = [tuple(row) for row in result.fetchall()]
+                self.__row_headers = list(result.keys())
         except Exception as e2:
             logger.error(e2)
-        finally:
-            if cnx is not None:
-                cnx.close()
 
     def get_data(self):
         return self.__data
@@ -73,19 +73,13 @@ class query_manager:
 
     # query with pandas
     def qry_pd(self, qs):
-        if self.__cnxpool is None:
-            logger.error("No DB connection pool available! Cannot execute query_pd.")
-            self.__data = pd.DataFrame()
-            self.__row_headers = []
-            return
         self.__data = pd.DataFrame()
         self.__row_headers = dict()
-        cnx = None
+        if self.__engine is None:
+            logger.error("No DB engine available! Cannot execute query_pd.")
+            self.__row_headers = []
+            return
         try:
-            cnx = self.__cnxpool.get_connection()
-            self.__data = pd.read_sql(qs, con=cnx)
+            self.__data = pd.read_sql(qs, con=self.__engine)
         except Exception as e2:
             logger.error(e2)
-        finally:
-            if cnx is not None:
-                cnx.close()
