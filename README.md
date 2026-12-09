@@ -167,7 +167,8 @@ The account is only for this web site. If your DXSpider requires registered user
 | `telnet.telnet_host`, `telnet.telnet_port` | telnet access of your cluster, shown in the pages and used to read the connected users |
 | `telnet.telnet_user`, `telnet.telnet_password` | account used to read the connected users (see [Telnet](#telnet)); the password is optional |
 | `registration_enabled` | `true` to let the visitors ask for an account at `/register` (default `false`, see [User registration](#user-registration)) |
-| `websdr_url` | WebSDR opened by the headphones icon of each spot (optional). `{freq}` is replaced by the frequency in kHz and `{mode}` by `usb`, `lsb` or `cw`. Set it to an empty text to hide the icon |
+| `websdr_enabled` | `true` (default) shows the headphones icon on each spot, `false` hides it |
+| `websdr_url` | WebSDR opened by the headphones icon of each spot (optional, used when `websdr_enabled` is on). `{freq}` is replaced by the frequency in kHz and `{mode}` by `usb`, `lsb` or `cw`. Set it to an empty text to hide the icon |
 | `menu.menu_list` | menu entries: `label`, `link` and `external` (`true` for links to other sites) |
 
 Changes are applied without restarting; the list of connected users is updated at the next reading (every 7 minutes).

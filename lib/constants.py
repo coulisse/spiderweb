@@ -31,3 +31,10 @@ WHO_TIMEOUT = 10 #timeout in seconds
 
 # WebSDR opened by the headphones icon of a spot: {freq} is in kHz, {mode} is usb, lsb or cw
 DEFAULT_WEBSDR_URL = "http://websdr.ewi.utwente.nl:8901/?tune={freq}{mode}"
+
+
+def websdr_url(cfg_data):
+    """URL of the WebSDR for the headphones icon, or "" when the icon is disabled (websdr_enabled, default true)."""
+    if cfg_data.get("websdr_enabled", True) is not True:
+        return ""
+    return cfg_data.get("websdr_url", DEFAULT_WEBSDR_URL)

@@ -35,7 +35,7 @@ Release: v2.6
 - issue #40: the Mode filters CW and PHONE no longer include the digital segments of the bands (FT8 spots were shown with CW selected on the bands where `cfg/modes.json` overlaps them)
 - issue #48: wildcards `*` and `?` in the DX callsign filter and in the callsign search
 - issue #61: new filter *Only announced DX operations*
-- issue #91: headphones icon on every spot that opens a WebSDR tuned on the spot (configurable with `websdr_url`). Idea from the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV)
+- issue #91: headphones icon on every spot that opens a WebSDR tuned on the spot (configurable with `websdr_url`, and hidden with `websdr_enabled: false`; enabled by default). Idea from the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV)
 - issue #96: the visitor counter counts the first address of `X-Forwarded-For` (and of `CF-Connecting-IP`), so it works behind a proxy that sends a list of addresses
 - issue #84: documented how to upgrade with `git pull`
 - removed the obsolete `enable_cq_filter` key from the configuration template

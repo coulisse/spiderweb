@@ -98,3 +98,13 @@ def test_issue_26_invalid_comment_filter(value):
 
 def test_issue_26_empty_comment_filter_changes_nothing():
     assert build(comm_inc="", comm_exc=" ") == build()
+
+
+def test_websdr_icon_follows_the_configuration():
+    from lib import constants as CONST
+
+    assert CONST.websdr_url({}) == CONST.DEFAULT_WEBSDR_URL
+    assert CONST.websdr_url({"websdr_enabled": True, "websdr_url": "http://x/{freq}"}) == "http://x/{freq}"
+    assert CONST.websdr_url({"websdr_enabled": False}) == ""
+    assert CONST.websdr_url({"websdr_enabled": "false"}) == ""
+    assert CONST.websdr_url({"websdr_url": ""}) == ""
