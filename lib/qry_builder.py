@@ -100,7 +100,7 @@ def query_build(logger, parameters, band_frequencies, modes_frequencies, contine
     """Return (query, params) for the spot list, according to the filters."""
     try:
         # Last rowid fetched by front end
-        last_rowid = _to_int(parameters["lr"]) or 0
+        last_rowid = _to_int(parameters.get("lr")) or 0
 
         query_string = SPOT_SELECT + " WHERE rowid > ?"
         params = [last_rowid]

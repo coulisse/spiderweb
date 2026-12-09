@@ -1,6 +1,6 @@
 import json
 
-import webapp
+from lib.web import helpers as webapp
 
 
 def test_json_response_has_json_type_and_keeps_key_order():

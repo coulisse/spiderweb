@@ -41,6 +41,9 @@ Release: v2.6
 - the secret key of the sessions is saved in `local/data/secret_key` (or taken from the `SPIDERWEB_SECRET_KEY` variable), so the logins survive a restart
 - JSON routes answer with the `application/json` type, and refuse a missing or wrong input with a 400 error instead of a 500
 - the tests run in CI (GitHub Actions) on every push and pull request
+- `webapp.py` is split in the package `lib/web` (application factory `create_app()`, routes by subject, security headers); the routes are tested with Flask's test client
+- the nonce of the inline scripts is now one for each request (it was shared by all the requests); removed the obsolete `X-XSS-Protection` header
+- fixed: the error page shown when the configuration is not loaded did not exist (HTTP 500); `/offline.html` was not served; a spot request without the last row number failed; `/register` was listed in the sitemap even when disabled
 - the configuration saved from the administration page is validated (types, ranges, safe menu links); the previous file is kept as `config.json.bak`, which is used if `config.json` gets broken; the passwords are not shown in the page (`********` keeps the stored value)
 - removed the obsolete `enable_cq_filter` key from the configuration template
 - the UTC time of the spots is now in a real table cell (it was a `div` directly inside the row). The problem was noticed in the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV)

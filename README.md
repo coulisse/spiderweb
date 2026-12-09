@@ -379,7 +379,9 @@ You can retrive some information about a callsign with **callsign**; for example
 ```
 **Application description**
 
-The main **server** application ```webapp.py``` is in the root folder. In this application there are routing to html dynamic templates and serves also back-end API. This is wrapped by ```wsgi.py``` for using with **bjoern** server.
+The **server** entry point ```webapp.py``` is in the root folder: it configures the logging and creates the application with `create_app()` (package ```lib/web```). The routes are split by subject: `auth_routes.py` (login, password, registration request), `admin_routes.py`, `pages_routes.py` (html pages) and `api_routes.py` (JSON used by the pages); `security.py` sets the security headers and `context.py` holds the services shared by the routes. It is wrapped by ```wsgi.py``` for using with **bjoern** server.
+
+`create_app()` accepts the services (configuration, data, users...) as arguments, so the routes can be tested without database and network: see `tests/test_routes.py`.
 
 Static files (css, js...) are in ```static``` directory: here there are subdirectories: 
 - ```dev```  where you can edit and modify sources

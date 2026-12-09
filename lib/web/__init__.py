@@ -1,0 +1,119 @@
+"""Creation of the Flask application."""
+import datetime
+import os
+
+import flask
+from flask import request, redirect, url_for, flash
+from flask_login import LoginManager, current_user
+from flask_minify import minify
+from flask_wtf.csrf import CSRFProtect
+
+import lib.constants as CONST
+from lib.appconfig import AppConfig
+from lib.backgroundtaskmanager import BackgroundTaskManager
+from lib.bandplan import BandPlan
+from lib.datamanager import DataManager
+from lib.login_throttle import LoginThrottle
+from lib.registrations import RegistrationManager
+from lib.secret_key import load_secret_key
+from lib.session import SessionInterface
+from lib.user_manager import UserManager, password_change_required
+from lib.web import admin_routes, api_routes, auth_routes, pages_routes
+from lib.web.context import AppContext
+from lib.web.helpers import get_nonce
+from lib.web.security import register_security_headers
+
+
+def create_app(logger, config=None, data_manager=None, background_tasks=None, user_manager=None,
+               registrations=None, secret_key=None, bandplan=True):
+    """Builds the application. The services can be given (tests); by default the real ones are created."""
+    app = flask.Flask("webapp", root_path=_root_path())
+    config = config or AppConfig(logger)
+    data_manager = data_manager or DataManager(logger, config)
+    background_tasks = background_tasks or BackgroundTaskManager(logger, data_manager, config)
+    ctx = AppContext(
+        logger, config, data_manager, background_tasks,
+        user_manager or UserManager(),
+        registrations or RegistrationManager(),
+        login_throttle=LoginThrottle(),
+        registration_throttle=LoginThrottle(max_failures=3, window=3600),  # 3 requests per hour from an address
+    )
+    app.extensions["spiderweb"] = ctx
+
+    app.config["SECRET_KEY"] = secret_key or load_secret_key(CONST.SECRET_KEY_FILE)
+    app.config.update(SESSION_COOKIE_HTTPONLY=True, SESSION_COOKIE_SAMESITE="Strict")
+    # "Secure" only over https, so that the site can also be used with plain http
+    app.session_interface = SessionInterface()
+    _read_version(app, logger)
+    csrf = CSRFProtect(app)
+    _setup_templates(app, ctx)
+    _setup_login(app, ctx)
+    if bandplan:
+        _create_bandplan(ctx)
+
+    auth_routes.register_routes(app, ctx)
+    admin_routes.register_routes(app, ctx)
+    pages_routes.register_routes(app, ctx)
+    api_routes.register_routes(app, ctx, csrf)
+    register_security_headers(app)
+    return app
+
+
+def _root_path():
+    return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+
+def _read_version(app, logger):
+    try:
+        with open(CONST.VERSION_FILE, "r") as version_file:
+            app.config["VERSION"] = version_file.read().strip()
+    except Exception as e:
+        logger.error(f"Error reading version file: {e}")
+        app.config["VERSION"] = "Unknown"
+    logger.info(f"Version: {app.config['VERSION']}")
+
+
+def _setup_templates(app, ctx):
+    if app.config.get("DEBUG"):
+        minify(app=app, html=False, js=False, cssless=False)
+    else:
+        minify(app=app, html=True, js=True, cssless=False)
+    app.jinja_env.trim_blocks = True
+    app.jinja_env.lstrip_blocks = True
+    app.jinja_env.filters['timestamp_utc'] = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime('%Y-%m-%d %H:%M')
+
+    @app.context_processor
+    def inject_site_data():
+        cfg = ctx.cfg or {}
+        return {"mycallsign": cfg.get("mycallsign", ""),
+                "registration_enabled": cfg.get("registration_enabled") is True,
+                "inline_script_nonce": get_nonce()}
+
+
+def _setup_login(app, ctx):
+    login_manager = LoginManager()
+    login_manager.init_app(app)
+    login_manager.login_view = 'login'
+    login_manager.login_message = "Please log in to access this page."
+    login_manager.login_message_category = "info"
+
+    @login_manager.user_loader
+    def load_user(user_id):
+        return ctx.user_manager.get_user_by_id(user_id)
+
+    ctx.user_manager.ensure_admin(CONST.DEFAULT_ADMIN_USERNAME, CONST.DEFAULT_ADMIN_PASSWORD)
+
+    @app.before_request
+    def force_password_change():
+        if password_change_required(current_user, request.endpoint):
+            flash('You must change your password before using the administration.', 'danger')
+            return redirect(url_for('change_password'))
+
+
+def _create_bandplan(ctx):
+    try:
+        bp = BandPlan(ctx.logger, ctx.data_manager.band_frequencies, ctx.data_manager.modes_frequencies,
+                      'static/images/icons/icon-512x512-transparent.png')
+        bp.create(CONST.BANDPLAN)
+    except Exception as e:
+        ctx.logger.error(f"Bandplan not created: {e}")

@@ -77,3 +77,11 @@ class TestFilters(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_a_request_without_last_rowid_starts_from_zero():
+    import logging
+    from lib.qry_builder import query_build
+
+    query, params = query_build(logging.getLogger("t"), {}, {"bands": []}, {"modes": []}, {"continents": []})
+    assert params[0] == 0 and "rowid > ?" in query

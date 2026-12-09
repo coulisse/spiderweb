@@ -1,0 +1,37 @@
+"""Security headers of every response."""
+from flask import request, g
+
+CDN = "cdnjs.cloudflare.com cdn.jsdelivr.net"
+# pages whose charts need inline styles
+INLINE_STYLE_ENDPOINTS = ('plots', 'get_heatmap_data', 'get_dx_spots_per_month', 'get_dx_spots_trend',
+                          'get_dx_hour_band', 'get_world_dx_spots_live')
+
+
+def content_security_policy(nonce, inline_styles=False):
+    style = f"style-src 'self' {CDN}" + (" 'unsafe-inline'" if inline_styles else "")
+    return ("default-src 'self';"
+            f"script-src 'self' {CDN} 'nonce-{nonce}';"
+            f"{style};"
+            "object-src 'none';base-uri 'self';"
+            f"connect-src 'self' {CDN} sidc.be prop.kc2g.com www.hamqsl.com;"
+            "font-src 'self' cdn.jsdelivr.net;"
+            "frame-src 'self';frame-ancestors 'none';form-action 'self';"
+            f"img-src 'self' data: cdnjs.cloudflare.com sidc.be prop.kc2g.com;"
+            "manifest-src 'self';media-src 'self';worker-src 'self';"
+            "report-uri /csp-reports;")
+
+
+def register_security_headers(app):
+    @app.after_request
+    def add_security_headers(resp):
+        if request.is_secure:  # browsers ignore it over http
+            resp.headers["Strict-Transport-Security"] = "max-age=31536000"
+        resp.headers["X-Frame-Options"] = "SAMEORIGIN"
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+        resp.headers["Cache-Control"] = "public, no-cache, must-revalidate, max-age=900"
+        resp.headers["Pragma"] = "no-cache"
+        resp.headers["ETag"] = app.config["VERSION"]
+        resp.headers["Content-Security-Policy"] = content_security_policy(
+            g.get("csp_nonce", ""), request.endpoint in INLINE_STYLE_ENDPOINTS)
+        return resp
