@@ -2,7 +2,7 @@
 
 <head>
 	{% block title %}
-	<title>DX Cluster from IU1BOW: Privacy</title>
+	<title>DX Cluster from {{ mycallsign }}: Privacy</title>
 	{% endblock %}
 	{% block head %}
 	{{ super() }}
@@ -105,6 +105,11 @@
 		another organization, or directly to you, under certain conditions.</p>
 	<p>If you make a request, we have one month to respond to you. If you would like to exercise any of these rights,
 		please contact us.</p>
+	{% if registration_enabled %}
+	<h2>Registration</h2>
+	<p>If you ask for an account, the callsign and the email address you enter are stored only until the sysop answers
+		your request: then they are deleted. The account keeps only the callsign, which is its username.</p>
+	{% endif %}
 	<h2>Children's Information</h2>
 	<p>Another part of our priority is adding protection for children while using the internet. We encourage parents and
 		guardians to observe, participate in, and/or monitor and guide their online activity.</p>

@@ -16,10 +16,13 @@ import lib.constants as CONST
 from lib.bandplan import BandPlan
 from lib.util import copy_missing, check_create_path, is_local_path
 from lib.login_throttle import LoginThrottle
+import secrets as _secrets
+import urllib.parse
 from lib.password_policy import check_password
 from lib.session import SessionInterface
 from lib.user_manager import UserManager, password_change_required
-from lib.forms import LoginForm, ChangePasswordForm, UserForm
+from lib.forms import LoginForm, ChangePasswordForm, UserForm, RegisterForm
+from lib.registrations import RegistrationManager, clean_callsign, valid_callsign, valid_email
 from lib.datamanager import DataManager
 from lib.backgroundtaskmanager import BackgroundTaskManager
 from lib.appconfig import AppConfig
@@ -75,6 +78,14 @@ class FlaskApp:
         # "Secure" only over https, so that the site can also be used with plain http
         self.app.session_interface = SessionInterface()
         self.login_throttle = LoginThrottle()
+        self.registrations = RegistrationManager()
+        self.registration_throttle = LoginThrottle(max_failures=3, window=3600)  # 3 requests per hour from an address
+
+        @self.app.context_processor
+        def inject_site_data():
+            cfg = self.app_config_manager.cfg or {}
+            return {"mycallsign": cfg.get("mycallsign", ""),
+                    "registration_enabled": cfg.get("registration_enabled") is True}
 
         try:
             with open(CONST.VERSION_FILE, "r") as version_file:
@@ -93,6 +104,7 @@ class FlaskApp:
             minify(app=self.app, html=True, js=True, cssless=False)
 
         self.app.jinja_env.trim_blocks = True
+        self.app.jinja_env.filters['timestamp_utc'] = lambda t: datetime.datetime.fromtimestamp(t, datetime.timezone.utc).strftime('%Y-%m-%d %H:%M')
         self.app.jinja_env.lstrip_blocks = True
 
         try:
@@ -121,6 +133,19 @@ class FlaskApp:
             if password_change_required(current_user, request.endpoint):
                 flash('You must change your password before using the administration.', 'danger')
                 return redirect(url_for('change_password'))
+
+    def _render_admin(self, approved=None):
+        """The administration page; 'approved' is the account just created for a registration request."""
+        cfg_data = self.app_config_manager.cfg
+        return render_template('admin.html',
+                               inline_script_nonce=self.get_nonce(),
+                               users=self.user_manager.get_all_users(),
+                               add_user_form=UserForm(),
+                               registrations=self.registrations.pending(),
+                               approved=approved,
+                               menu_list=cfg_data["menu"]["menu_list"] if cfg_data else [],
+                               cfg=json.dumps(cfg_data, indent=2),
+                               visits=len(self.data_manager.visits))
 
     def get_nonce(self):
         """Generates and returns a nonce for inline scripts."""
@@ -160,6 +185,81 @@ class FlaskApp:
                     self.logger.warning(f"Login attempt failed for username: {username}")
             return render_template('login.html', form=form, inline_script_nonce=self.get_nonce())
 
+        @self.app.route('/register', methods=['GET', 'POST'])
+        def register():
+            """Request of an account: it has to be approved by an administrator (issue #35)."""
+            if not (self.app_config_manager.cfg or {}).get('registration_enabled') is True:
+                flask.abort(404)
+            form = RegisterForm()
+            if form.validate_on_submit():
+                client = request.remote_addr
+                callsign = clean_callsign(form.callsign.data)
+                email = form.email.data.strip()
+                if self.registration_throttle.retry_after(client):
+                    flash('Too many requests. Try again later.', 'danger')
+                elif form.website.data:
+                    self.logger.warning(f"Registration from {client}: trap field filled.")
+                    flash('Request received. The sysop will contact you by email.', 'success')   # nothing is stored
+                elif not valid_callsign(callsign):
+                    flash('Enter a valid callsign, only letters and numbers.', 'danger')
+                elif not valid_email(email):
+                    flash('Enter a valid email address.', 'danger')
+                else:
+                    self.registration_throttle.failure(client)
+                    if self.user_manager.get_user_by_username(callsign):
+                        # same answer as a new request: nobody can find out which callsigns have an account
+                        self.logger.info(f"Registration request for existing user {callsign}.")
+                        flash('Request received. The sysop will contact you by email.', 'success')
+                    elif self.registrations.add(callsign, email):
+                        self.logger.info(f"Registration request for {callsign}.")
+                        flash('Request received. The sysop will contact you by email.', 'success')
+                    else:
+                        flash('Too many requests waiting. Try again later.', 'danger')
+                return redirect(url_for('register'))
+            return render_template('register.html', form=form, inline_script_nonce=self.get_nonce())
+
+        @self.app.route('/admin/registrations/<request_id>/approve', methods=['POST'])
+        @login_required
+        def admin_approve_registration(request_id):
+            if current_user.profile != 'admin':
+                flash('You do not have permission to perform this action.', 'danger')
+                return redirect(url_for('admin_dashboard'))
+            entry = self.registrations.take(request_id)
+            if entry is None:
+                flash('Request not found.', 'danger')
+                return redirect(url_for('admin_dashboard'))
+            # temporary password, shown once to the administrator: the user has to change it at the first login
+            while True:
+                password = _secrets.token_urlsafe(12)
+                if check_password(password, entry['callsign']) is None:
+                    break
+            success, message = self.user_manager.add_user(entry['callsign'], password, 'user', must_change_password=True)
+            if not success:
+                flash(f'Error: {message}', 'danger')
+                return redirect(url_for('admin_dashboard'))
+            self.logger.info(f"Registration of {entry['callsign']} approved by {current_user.username}.")
+            body = (f"Hello {entry['callsign']},\n\nyour account on {request.host_url} has been approved.\n\n"
+                    f"Username: {entry['callsign']}\nTemporary password: {password}\n\n"
+                    f"Log in at {request.host_url}login : you will be asked to choose a new password.\n")
+            subject = f"Your account on {(self.app_config_manager.cfg or {}).get('mycallsign', '')} DX cluster"
+            mailto = f"mailto:{urllib.parse.quote(entry['email'])}?subject={urllib.parse.quote(subject)}&body={urllib.parse.quote(body)}"
+            return self._render_admin(approved={'username': entry['callsign'], 'password': password,
+                                                'email': entry['email'], 'mailto': mailto})
+
+        @self.app.route('/admin/registrations/<request_id>/reject', methods=['POST'])
+        @login_required
+        def admin_reject_registration(request_id):
+            if current_user.profile != 'admin':
+                flash('You do not have permission to perform this action.', 'danger')
+                return redirect(url_for('admin_dashboard'))
+            entry = self.registrations.take(request_id)
+            if entry is None:
+                flash('Request not found.', 'danger')
+            else:
+                self.logger.info(f"Registration of {entry['callsign']} rejected by {current_user.username}.")
+                flash(f"Request of {entry['callsign']} rejected and deleted.", 'success')
+            return redirect(url_for('admin_dashboard'))
+
         @self.app.route('/logout')
         @login_required
         def logout():
@@ -196,21 +296,7 @@ class FlaskApp:
                 self.logger.warning(f"Unauthorized access to admin dashboard for user: {current_user.username}")
                 return redirect(url_for('spots'))
 
-            users = self.user_manager.get_all_users()
-            add_user_form = UserForm()
-
-            cfg_data = self.app_config_manager.cfg
-            mycallsign = cfg_data["mycallsign"] if cfg_data else "Init mode"
-            menu_list = cfg_data["menu"]["menu_list"] if cfg_data else []
-
-            return render_template('admin.html',
-                                   inline_script_nonce=self.get_nonce(),
-                                   users=users,
-                                   add_user_form=add_user_form,
-                                   mycallsign=mycallsign,
-                                   menu_list=menu_list,
-                                   cfg=json.dumps(cfg_data, indent=2),
-                                   visits=len(self.data_manager.visits))
+            return self._render_admin()
 
         @self.app.route('/admin/add_user', methods=['POST'])
         @login_required

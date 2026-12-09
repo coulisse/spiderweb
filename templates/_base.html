@@ -81,6 +81,7 @@
 						{% if current_user.profile == 'admin' %}<li class="nav-item"><a class="nav-link" href="/admin">Admin</a></li>{% endif %}
 						<li class="nav-item"><a class="nav-link" href="/logout">Logout</a></li>
 						{% else %}
+						{% if registration_enabled %}<li class="nav-item"><a class="nav-link" href="/register">Register</a></li>{% endif %}
 						<li class="nav-item"><a class="nav-link" href="/login">Login</a></li>
 						{% endif %}
 					</ul>

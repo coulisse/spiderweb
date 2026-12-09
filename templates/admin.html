@@ -2,7 +2,7 @@
 
 <head>
     {% block title %}
-    <title>DX Cluster from IU1BOW: Administration</title>
+    <title>DX Cluster from {{ mycallsign }}: Administration</title>
     {% endblock %}
     {% block head %}
     {{ super() }}
@@ -112,6 +112,43 @@
                     </tbody>
                 </table>
             </div>
+
+            {% if approved %}
+            <div class="alert alert-success mt-4" role="alert">
+                <h2 class="h5">Account created for {{ approved.username }}</h2>
+                <p class="mb-1">Temporary password (it is shown only now, copy it): <code>{{ approved.password }}</code></p>
+                <p class="mb-2">The user has to choose a new password at the first login.</p>
+                <a class="btn btn-primary btn-sm" href="{{ approved.mailto }}">Send the credentials by email to {{ approved.email }}</a>
+            </div>
+            {% endif %}
+
+            {% if registrations %}
+            <h2 class="mt-5 mb-3">Registration requests</h2>
+            <div class="table-responsive">
+                <table class="table table-striped table-hover">
+                    <thead><tr><th>Callsign</th><th>Email</th><th>Requested (UTC)</th><th></th></tr></thead>
+                    <tbody>
+                        {% for item in registrations %}
+                        <tr>
+                            <td>{{ item.callsign }}</td>
+                            <td>{{ item.email }}</td>
+                            <td>{{ item.time | int | timestamp_utc }}</td>
+                            <td class="d-flex gap-2">
+                                <form method="POST" action="{{ url_for('admin_approve_registration', request_id=item.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                                    <button type="submit" class="btn btn-success btn-sm">Approve</button>
+                                </form>
+                                <form method="POST" action="{{ url_for('admin_reject_registration', request_id=item.id) }}">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                                    <button type="submit" class="btn btn-danger btn-sm">Reject</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
 
 	    <h2 class="mt-5 mb-3">Configuration</h2>
             <form method="POST" action="{{ url_for('admin_update_config') }}" class="p-4 border rounded shadow-sm bg-light">

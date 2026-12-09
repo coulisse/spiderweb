@@ -38,7 +38,7 @@ def test_unknown_profiles_do_not_exist():
     assert PROFILES == ("user", "admin")
 
 
-@pytest.mark.parametrize("name,valid", [("iu1bow", True), ("a.b-c_d", True), ("abc", False), ("ab:cd", False),
+@pytest.mark.parametrize("name,valid", [("iu1bow", True), ("a.b-c_d", True), ("ab", False), ("ab:cd", False),
                                         ("with space", False), ("x" * 21, False)])
 def test_username_rules(name, valid):
     from flask import Flask

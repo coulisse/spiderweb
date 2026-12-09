@@ -28,6 +28,9 @@ Release: v2.6
 - usernames: 4-20 characters, only letters, numbers, dot, dash and underscore (the ':' character corrupted the users file)
 - removed the unused *Editor* profile
 - issue #26: filter on the text of the comment, done by the server so it works on all the spots: words separated by space must all be there, `A|B` means one of the two, and a second box hides the spots with the given words. A client side text search was also in the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV, commit c43f4a6)
+- issue #35: registration of the users, moderated by an administrator (off by default, `registration_enabled`): request at `/register`, approval or rejection in the administration page, temporary password to be sent by email and changed at the first login. Proposed by HB9VQQ; a similar page was shown by videobuff/spiderweb (PA0ESH): this one is written from scratch
+- the page titles show the callsign of the node set in the configuration instead of IU1BOW (idea from the fork DocViper666/spiderweb, OE5JFE)
+- usernames and login accept 3 characters (a callsign can be that short)
 - issue #82: the connection to the database and its pool are managed by SQLAlchemy (with the mariadb connector); the queries stay in plain SQL with bound parameters. The warning of pandas about the connection is gone
 - issue #40: the Mode filters CW and PHONE no longer include the digital segments of the bands (FT8 spots were shown with CW selected on the bands where `cfg/modes.json` overlaps them)
 - issue #48: wildcards `*` and `?` in the DX callsign filter and in the callsign search

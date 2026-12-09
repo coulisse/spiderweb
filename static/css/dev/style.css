@@ -250,3 +250,9 @@ span.search-callsign {
 	cursor: pointer;
 	font-size: 0.7em;
 }
+
+/* field for robots of the registration form: out of the screen, people never see it */
+.hp-field {
+	position: absolute;
+	left: -5000px;
+}

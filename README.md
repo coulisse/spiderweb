@@ -145,6 +145,17 @@ After the login, the menu bar shows the links *Admin* and *Logout*.
 
 **Forgotten password**: another administrator can set a new one. If there is none, stop the application, delete from `local/data/users.txt` the lines of the administrators (those containing `:admin:`) and start it again: `admin` is created with the initial password.
 
+#### User registration
+
+Off by default. Set `registration_enabled` to `true` in the configuration: a *Register* link appears in the menu bar.
+
+1. The visitor enters callsign and email at `/register`. Nothing is created yet. An address can send 3 requests per hour, and 100 requests at most can wait.
+2. The requests are listed in the administration page, in *Registration requests*. Check the callsign (for example on QRZ.com), then press *Approve* or *Reject*.
+3. *Approve* creates the account (username: the callsign, profile *Standard User*) with a random temporary password, **shown only once** in the page together with a button that opens your mail program with the credentials ready to send. The user must choose a new password at the first login.
+4. *Reject* deletes the request. In both cases the email address of the request is deleted.
+
+The account is only for this web site. If your DXSpider requires registered users, you still have to register the callsign there (`set/register CALL` and `set/password CALL password`).
+
 #### Parameters
 
 | **Key** | **Description** |
@@ -155,6 +166,7 @@ After the login, the menu bar shows the links *Admin* and *Logout*.
 | `mail` | address shown to who wants to connect a node |
 | `telnet.telnet_host`, `telnet.telnet_port` | telnet access of your cluster, shown in the pages and used to read the connected users |
 | `telnet.telnet_user`, `telnet.telnet_password` | account used to read the connected users (see [Telnet](#telnet)); the password is optional |
+| `registration_enabled` | `true` to let the visitors ask for an account at `/register` (default `false`, see [User registration](#user-registration)) |
 | `websdr_url` | WebSDR opened by the headphones icon of each spot (optional). `{freq}` is replaced by the frequency in kHz and `{mode}` by `usb`, `lsb` or `cw`. Set it to an empty text to hide the icon |
 | `menu.menu_list` | menu entries: `label`, `link` and `external` (`true` for links to other sites) |
 
