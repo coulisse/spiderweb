@@ -30,15 +30,6 @@ class User(UserMixin):
         # the usernames cannot contain ':'
         return f"{self.id}:{self.session_fingerprint()}"
 
-    # This method is now only for internal logic, not for file writing in this format
-    def to_dict(self):
-        return {
-            'id': self.id,
-            'username': self.username,
-            'password_hash': self.password_hash,
-            'profile': self.profile,
-            'must_change_password': self.must_change_password
-        }
 
 PROFILES = ("user", "admin")
 
