@@ -17,6 +17,7 @@ from lib.bandplan import BandPlan
 from lib.util import copy_missing, check_create_path, is_local_path
 from lib.login_throttle import LoginThrottle
 from lib.secret_key import load_secret_key
+from lib.config_schema import validate_config, mask_secrets, restore_secrets
 import urllib.parse
 from lib.password_policy import check_password
 from lib.session import SessionInterface
@@ -164,7 +165,7 @@ class FlaskApp:
                                registrations=self.registrations.pending(),
                                approved=approved,
                                menu_list=cfg_data["menu"]["menu_list"] if cfg_data else [],
-                               cfg=json.dumps(cfg_data, indent=2),
+                               cfg=json.dumps(mask_secrets(cfg_data) if cfg_data else cfg_data, indent=2),
                                visits=len(self.data_manager.visits))
 
     def get_nonce(self):
@@ -421,8 +422,11 @@ class FlaskApp:
                 return redirect(url_for('admin_dashboard'))
 
             try:
-                new_cfg = json.loads(configurations_data)
-                if self.app_config_manager.save_config(new_cfg):
+                new_cfg = restore_secrets(json.loads(configurations_data), self.app_config_manager.cfg)
+                errors = validate_config(new_cfg)
+                if errors:
+                    flash('Configuration not saved: ' + '; '.join(errors), 'danger')
+                elif self.app_config_manager.save_config(new_cfg):
                     self.data_manager._init_data_objects()
                     flash('Configuration updated!', 'success')
                 else:
