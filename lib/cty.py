@@ -336,6 +336,7 @@ class prefix_table:
             table: The prefix table dictionary to modify.
         """
         country_data = self.load_country()
+        missing = set()
         for key, value in table.items():
             found = 0
             for i in country_data["country_codes"]:
@@ -345,7 +346,11 @@ class prefix_table:
                     found = 1
                     break
             if found == 0:
-                logging.warning(
-                    'country "' + value["country"] + '" not found in cfg/country.json'
-                )
+                # fallback (idea from the wifi75/spiderweb fork): every entry must have
+                # these keys, otherwise the query of the spots fails for the whole list
+                value["iso"] = "xx"
+                value["wpx"] = ""
+                missing.add(value["country"])
+        for name in sorted(missing):
+            logging.warning('country "' + name + '" not found in cfg/country.json')
         return

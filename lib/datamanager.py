@@ -1,6 +1,7 @@
 import json
 
 import lib.constants as CONST
+from lib.spotmode import spot_mode
 from lib.adxo import get_adxo_events
 from lib.qry import query_manager
 from lib.cty import prefix_table
@@ -101,8 +102,9 @@ class DataManager:
             for result in data:
                 main_result = dict(zip(row_headers, result))
                 search_prefix = self.pfxt.find(main_result["dx"])
-                main_result["country"] = search_prefix["country"]
-                main_result["iso"] = search_prefix["iso"]
+                main_result["country"] = search_prefix.get("country", "unknown country")
+                main_result["iso"] = search_prefix.get("iso", "xx")
+                main_result["mode"] = spot_mode(main_result.get("comm"), main_result["freq"], self.modes_frequencies)
                 payload.append(main_result)
             return payload
         except Exception as e:

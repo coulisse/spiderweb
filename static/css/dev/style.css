@@ -243,3 +243,10 @@ span.search-callsign {
 	border-radius: 3px;
 }
 
+
+
+/* mode label of a spot: a click shows only the spots with that mode */
+.spot-mode {
+	cursor: pointer;
+	font-size: 0.7em;
+}

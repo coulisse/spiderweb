@@ -7,6 +7,7 @@ class table_builder {
 		this.selector = selector;
 		this.current_data = [];
 		this.first_time = true;
+		this.mode_filter = ''; //mode selected by clicking on the label of a spot
 	}
 	/**
 	 * @return last_rowid {integer} the last rowid 
@@ -23,6 +24,26 @@ class table_builder {
 			}
 		}
 		return last_rowid;
+	}
+
+	/**
+	 * Show only the spots of the selected mode; an empty value shows all
+	 * @param mode {string} the mode, ie. FT8
+	 */
+	setModeFilter(mode) {
+		this.mode_filter = mode;
+		this.applyModeFilter();
+	}
+
+	applyModeFilter() {
+		document.getElementById(this.selector).querySelectorAll('tr').forEach(row => {
+			row.hidden = this.mode_filter !== '' && row.dataset.mode !== this.mode_filter;
+		});
+		const chip = document.getElementById('mode-chip');
+		if (chip) {
+			chip.hidden = this.mode_filter === '';
+			chip.textContent = 'Mode: ' + this.mode_filter + ' ✕';
+		}
 	}
 
 	resetData() {
@@ -84,6 +105,17 @@ class table_builder {
 
 		const td_freq = document.createElement('td');
 		td_freq.appendChild(span_freq);
+
+		//mode of the spot, a click on it filters the list (idea from the wifi75/spiderweb fork)
+		if (line.mode) {
+			row.dataset.mode = line.mode;
+			const span_mode = document.createElement('span');
+			span_mode.className = 'badge text-bg-secondary spot-mode ms-1';
+			span_mode.role = 'button';
+			span_mode.title = 'Show only ' + line.mode;
+			span_mode.textContent = line.mode;
+			td_freq.appendChild(span_mode);
+		}
 
 		row.appendChild(td_freq);
 
@@ -237,8 +269,14 @@ class table_builder {
 				merge_data.push(this.current_data[i]);
 			}
 
+			//a beep for the new spots, but not on the first load or after a change of the filters
+			if (callsign === undefined && !this.first_time && data.length > 0 && this.current_data.length > 0) {
+				play_beep();
+			}
+
 			//replace current data with merge
 			this.current_data = merge_data;
+			this.applyModeFilter();
 
 			var popoverTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="popover"]'));
 			var popoverList = popoverTriggerList.map(function (popoverTriggerEl) {
@@ -441,3 +479,79 @@ function refresh_timer() {
 }
 
 
+
+
+/********************************************************************************
+ * Beep for the new spots: it is off until the user turns it on
+ * (idea from the wifi75/spiderweb and 9M2PJU/spiderweb forks)
+ * ******************************************************************************/
+const SOUND_COOKIE = 'spiderweb_sound';
+let audio_ctx = null;
+let last_beep = 0;
+
+function sound_enabled() {
+	return getCookie(SOUND_COOKIE) === 'on';
+}
+
+function get_audio() {
+	const AudioCtx = window.AudioContext || window.webkitAudioContext;
+	if (!AudioCtx) {
+		return null;
+	}
+	if (audio_ctx === null) {
+		audio_ctx = new AudioCtx();
+	}
+	if (audio_ctx.state === 'suspended') {
+		audio_ctx.resume();
+	}
+	return audio_ctx;
+}
+
+/**
+ * Two short notes, generated here: no audio file is needed.
+ * At most one beep every 2 seconds
+ */
+function play_beep(force = false) {
+	const now = Date.now();
+	if (!force && (!sound_enabled() || now - last_beep < 2000)) {
+		return;
+	}
+	const ctx = get_audio();
+	if (ctx === null || ctx.state !== 'running') {
+		return;
+	}
+	last_beep = now;
+	[[880, 0], [1320, 0.09]].forEach(([hz, delay]) => {
+		const osc = ctx.createOscillator();
+		const gain = ctx.createGain();
+		const t0 = ctx.currentTime + delay;
+		osc.type = 'sine';
+		osc.frequency.value = hz;
+		gain.gain.setValueAtTime(0.0001, t0);
+		gain.gain.exponentialRampToValueAtTime(0.05, t0 + 0.01);
+		gain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+		osc.connect(gain);
+		gain.connect(ctx.destination);
+		osc.start(t0);
+		osc.stop(t0 + 0.18);
+	});
+}
+
+function show_sound_state() {
+	const on = sound_enabled();
+	const button = document.getElementById('btn-sound');
+	button.setAttribute('aria-pressed', on);
+	button.title = on ? 'Sound for new spots: on' : 'Sound for new spots: off';
+	button.firstElementChild.className = on ? 'bi-volume-up-fill' : 'bi-volume-mute-fill';
+}
+
+/**
+ * Turn the sound on or off. The click is also the user action that the browser needs to play audio
+ */
+function toggle_sound() {
+	setCookie(SOUND_COOKIE, sound_enabled() ? '' : 'on', sound_enabled() ? -1 : 365);
+	show_sound_state();
+	if (sound_enabled()) {
+		play_beep(true);
+	}
+}

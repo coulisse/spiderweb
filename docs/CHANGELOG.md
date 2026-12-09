@@ -27,6 +27,9 @@ Release: v2.6
 - new password policy following NIST SP 800-63B: at least 15 characters, no composition rules, common passwords refused; also applied when an administrator sets a password, which now has to be changed at the next login
 - usernames: 4-20 characters, only letters, numbers, dot, dash and underscore (the ':' character corrupted the users file)
 - removed the unused *Editor* profile
+- a country missing in `cfg/country.json` no longer empties the whole spot list: the spot gets the generic flag and a single warning is logged. Taken from the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV)
+- the mode of each spot (FT8, FT4, CW, SSB...) is shown near the frequency; a click on it shows only the spots of that mode, a click on the green button removes the filter. Idea from the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV), written again using the band plan of `cfg/modes.json`
+- optional beep for the new spots, with an on/off button near the filters (off by default, kept in the `spiderweb_sound` cookie). Idea from the forks wifi75/spiderweb (Tiziano Cassone, IU3CYV) and 9M2PJU/spiderweb, written again
 - Login, Admin and Logout links in the menu bar
 - scripts can be run from any folder
 - upgraded flag icon css
