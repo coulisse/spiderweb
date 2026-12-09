@@ -20,6 +20,8 @@ ___
 I wrote this application in order to add a web user interface to DXSpider and show the spots collected.
 The user could see 50 spots at time and filter them by band, spotter continent and spotted continent.
 
+**NOTE:**   starting from version 2.6, part of the changes to this application have been made with the help of AI (Claude, by Anthropic). The code is reviewed and tested by the author.
+
 **NOTE:**   starting from the version 2.5.8 it will works only from Dxspider version V1.57 build 560 or greater.
 
 For this application, I've used:
@@ -68,7 +70,7 @@ foo@bar:~$ sudo apt-get install -y build-essential python3-dev libmariadb-dev li
 ```
 The dependencies are managed with [uv](https://docs.astral.sh/uv/): they are declared in `pyproject.toml` and their exact versions are locked in `uv.lock`.
 
-> **Note:** Spiderweb is installed only with uv. `pip` and `requirements.txt` are no longer supported.
+> **Note:** Starting from version 2.6, Spiderweb is installed only with uv. `pip` and `requirements.txt` are no longer supported.
 
 Install uv ([instructions](https://docs.astral.sh/uv/getting-started/installation/)), then, in the main spiderweb folder:
 ```console
