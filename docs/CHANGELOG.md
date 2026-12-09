@@ -27,6 +27,7 @@ Release: v2.6
 - new password policy following NIST SP 800-63B: at least 15 characters, no composition rules, common passwords refused; also applied when an administrator sets a password, which now has to be changed at the next login
 - usernames: 4-20 characters, only letters, numbers, dot, dash and underscore (the ':' character corrupted the users file)
 - removed the unused *Editor* profile
+- issue #26: filter on the text of the comment, done by the server so it works on all the spots: words separated by space must all be there, `A|B` means one of the two, and a second box hides the spots with the given words. A client side text search was also in the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV, commit c43f4a6)
 - issue #82: the connection to the database and its pool are managed by SQLAlchemy (with the mariadb connector); the queries stay in plain SQL with bound parameters. The warning of pandas about the connection is gone
 - issue #40: the Mode filters CW and PHONE no longer include the digital segments of the bands (FT8 spots were shown with CW selected on the bands where `cfg/modes.json` overlaps them)
 - issue #48: wildcards `*` and `?` in the DX callsign filter and in the callsign search

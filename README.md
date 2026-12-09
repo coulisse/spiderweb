@@ -321,6 +321,7 @@ Read the [Docker usage guide](docs/docker.md).
 ### Filters
 
 - **DX Call(s)** accepts wildcards: `*` stands for any characters and `?` for one character, for example `OE5*` or `K1?`. The same works in the *callsign* search box of the menu bar.
+- **Comment** filters on the text of the comment: *contains* `CQ JA` shows the spots with both words, `PSK|CW` the spots with one of the two; *does not contain* `POTA QRP` hides the spots with one of the words. It is not related to the Mode filter.
 - **Only announced DX operations** shows only the spots of the stations announced on [NG3K](https://www.ng3k.com/misc/adxo.html).
 - The click on the mode of a spot (FT8, CW...) sets the **Mode** filter. *CW* and *PHONE* do not include the digital segments of the bands.
 - The settings of the filters are kept in a cookie; the *Reset* button deletes it.

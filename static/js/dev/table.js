@@ -313,6 +313,7 @@ function findAdxo(adxo, callsign_to_find) {
 const FILTER_COOKIE = 'spiderweb_filters';
 const FILTER_LISTS = ['dxcalls', 'band', 'mode', 'de_re', 'dx_re', 'cqdeInput', 'cqdxInput'];
 const FILTER_FLAGS = ['exclft8', 'exclft4', 'adxo'];
+const FILTER_TEXTS = ['comm_inc', 'comm_exc'];
 
 /**
  * Save the current filter settings
@@ -324,6 +325,9 @@ function save_filters() {
 	});
 	FILTER_FLAGS.forEach(id => {
 		filters[id] = document.getElementById(id).checked;
+	});
+	FILTER_TEXTS.forEach(id => {
+		filters[id] = document.getElementById(id).value;
 	});
 	setCookie(FILTER_COOKIE, encodeURIComponent(JSON.stringify(filters)), 365);
 }
@@ -355,6 +359,9 @@ function restore_filters() {
 	});
 	FILTER_FLAGS.forEach(id => {
 		document.getElementById(id).checked = filters[id] === true;
+	});
+	FILTER_TEXTS.forEach(id => {
+		document.getElementById(id).value = typeof filters[id] === 'string' ? filters[id] : '';
 	});
 }
 
@@ -475,6 +482,12 @@ function refresh_timer() {
 	params = compose_filter('exclft8', 0, params);
 	params = compose_filter('exclft4', 0, params);
 	params = compose_filter('adxo', 0, params);
+	FILTER_TEXTS.forEach(id => {
+		const text = document.getElementById(id).value.trim();
+		if (text !== '') {
+			params[id] = text;
+		}
+	});
 
 
 	delete params_sv['lr'];  //remove line row number, for future param comparison	

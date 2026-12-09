@@ -71,3 +71,30 @@ def test_issue_96_visitors_are_counted_by_their_own_address(environ, remote, exp
     manager.visits = {}
     manager.increment_visitor_count(environ, remote)
     assert list(manager.visits) == [expected]
+
+
+def test_issue_26_comment_filter_words():
+    query, params = build(comm_inc="CQ JA", comm_exc="POTA")
+    assert query.count("comment LIKE ?") == 2 and "COALESCE(comment, '') NOT LIKE ?" in query
+    assert list(params[1:]) == ["%CQ%", "%JA%", "%POTA%"]
+    assert query.count("?") == len(params)
+
+
+def test_issue_26_comment_filter_alternatives():
+    query, params = build(comm_inc="PSK|CW")
+    assert "(comment LIKE ? OR comment LIKE ?)" in query and list(params[1:]) == ["%PSK%", "%CW%"]
+
+
+def test_issue_26_comment_filter_is_bound_and_escaped():
+    query, params = build(comm_inc="X'OR'1'='1 100%_")
+    assert "X'OR" not in query
+    assert list(params[1:]) == ["%X'OR'1'='1%", "%100\\%\\_%"]
+
+
+@pytest.mark.parametrize("value", [123, ["a"], "a b c d e f", "x" * 31, "|".join("w" * 3 for _ in range(6))])
+def test_issue_26_invalid_comment_filter(value):
+    assert build(comm_inc=value)[0] == "" and build(comm_exc=value)[0] == ""
+
+
+def test_issue_26_empty_comment_filter_changes_nothing():
+    assert build(comm_inc="", comm_exc=" ") == build()

@@ -54,6 +54,28 @@ def _callsign_condition(column, values):
     return "(" + " OR ".join(conditions) + ")", exact + patterns
 
 
+MAX_TERMS = 5      # words (or alternatives) accepted in each comment filter
+MAX_TERM_LEN = 30
+
+
+def _escape_like(text):
+    return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
+def _comment_terms(value):
+    """Words of a comment filter: the terms are separated by spaces, the alternatives of a term by |.
+    Return a list of lists of words, or None if the filter is not valid."""
+    if value is None or value == "":
+        return []
+    if not isinstance(value, str):
+        return None
+    terms = [[w for w in term.split("|") if w] for term in value.split()]
+    terms = [t for t in terms if t]
+    if len(terms) > MAX_TERMS or any(len(t) > MAX_TERMS or any(len(w) > MAX_TERM_LEN for w in t) for t in terms):
+        return None
+    return terms
+
+
 def _between(freq):
     return "freq BETWEEN " + str(freq["min"]) + " AND " + str(freq["max"])
 
@@ -128,6 +150,20 @@ def query_build(logger, parameters, band_frequencies, modes_frequencies, contine
                     for freq in find_id_json(modes_frequencies["modes"], mode_id)["freq"]
                 ]
                 query_string += " AND (" + " AND ".join(conditions) + ")"
+
+        # text of the comment (issue #26): every term must be there, at least one word of the term;
+        # none of the excluded words
+        included = _comment_terms(parameters.get("comm_inc"))
+        excluded = _comment_terms(parameters.get("comm_exc"))
+        if included is None or excluded is None:
+            logger.warning("invalid comment filter")
+            return NO_QUERY
+        for term in included:
+            query_string += " AND (" + " OR ".join("comment LIKE ?" for _ in term) + ")"
+            params += ["%" + _escape_like(word) + "%" for word in term]
+        for word in (w for term in excluded for w in term):
+            query_string += " AND COALESCE(comment, '') NOT LIKE ?"
+            params.append("%" + _escape_like(word) + "%")
 
         # DE and DX continent regions
         for key, column in (("de_re", "spottercq"), ("dx_re", "spotcq")):
