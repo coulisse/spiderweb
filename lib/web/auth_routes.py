@@ -4,10 +4,13 @@ from flask import render_template, redirect, url_for, flash, request
 from flask_login import login_user, logout_user, login_required, current_user
 
 from lib.forms import LoginForm, ChangePasswordForm, RegisterForm
-from lib.registrations import clean_callsign, valid_callsign, valid_email
+from lib.callsign import clean_callsign, known_prefix, valid_callsign, valid_email
+from lib.settings import MAX_PENDING, registration_mode
+from lib.user_manager import ACTIVE, PENDING
 from lib.util import is_local_path
 
-REQUEST_RECEIVED = 'Request received. The sysop will contact you by email.'
+WAITING = 'Request received. An administrator will approve your account: you can log in after the approval.'
+CREATED = 'Account created. You can log in now.'
 
 
 def _logged_in(ctx, user):
@@ -29,6 +32,10 @@ def _login_attempt(ctx, form):
         flash(f'Too many failed attempts. Try again in {-(-wait // 60)} minute(s).', 'danger')
         return render_template('login.html', form=form), 429
     user = ctx.user_manager.verify_user(form.username.data, form.password.data)
+    if user and not user.is_active:
+        # the password is right, the registration is not approved yet
+        flash('Your registration is waiting for the approval of an administrator.', 'info')
+        return None
     if user:
         ctx.login_throttle.success(client)
         return _logged_in(ctx, user)
@@ -38,35 +45,61 @@ def _login_attempt(ctx, form):
     return None
 
 
-def _registration_answer(ctx, form):
-    """Flash the answer to a request of an account: the request is stored only if it is valid."""
+def callsign_problem(ctx, callsign):
+    """Why a callsign cannot be registered, or None."""
+    if not valid_callsign(callsign):
+        return 'Enter a valid callsign: letters and numbers, for example IU1BOW (without /P or other suffixes).'
+    if not known_prefix(getattr(ctx.data_manager, 'pfxt', None), callsign):
+        return 'The prefix of this callsign is not known.'
+    if ctx.user_manager.get_user_by_username(callsign):
+        return 'This callsign is already registered or waiting for approval.'
+    return None
+
+
+def new_account_status(ctx):
+    """Status of a new registration: ACTIVE if registration_mode is open, else it waits for an administrator."""
+    return ACTIVE if registration_mode(ctx.cfg) == 'open' else PENDING
+
+
+def _registration_created(ctx, form):
+    """Create the account of a registration form. True if it has been created, else an error is shown."""
     client = request.remote_addr
     callsign = clean_callsign(form.callsign.data)
-    email = form.email.data.strip()
+    email = (form.email.data or '').strip()
     if ctx.registration_throttle.retry_after(client):
         flash('Too many requests. Try again later.', 'danger')
-    elif form.website.data:
-        ctx.logger.warning(f"Registration from {client}: trap field filled.")
-        flash(REQUEST_RECEIVED, 'success')   # nothing is stored
-    elif not valid_callsign(callsign):
-        flash('Enter a valid callsign, only letters and numbers.', 'danger')
-    elif not valid_email(email):
+        return False
+    problem = callsign_problem(ctx, callsign)
+    if problem:
+        flash(problem, 'danger')
+        return False
+    if email and not valid_email(email):
         flash('Enter a valid email address.', 'danger')
-    else:
-        ctx.registration_throttle.failure(client)
-        _store_registration(ctx, callsign, email)
-
-
-def _store_registration(ctx, callsign, email):
-    if ctx.user_manager.get_user_by_username(callsign):
-        # same answer as a new request: nobody can find out which callsigns have an account
-        ctx.logger.info(f"Registration request for existing user {callsign}.")
-        flash(REQUEST_RECEIVED, 'success')
-    elif ctx.registrations.add(callsign, email):
-        ctx.logger.info(f"Registration request for {callsign}.")
-        flash(REQUEST_RECEIVED, 'success')
-    else:
+        return False
+    status = new_account_status(ctx)
+    if status == PENDING and ctx.user_manager.count_pending() >= MAX_PENDING:
         flash('Too many requests waiting. Try again later.', 'danger')
+        return False
+    ctx.registration_throttle.failure(client)    # every request counts for the limit of the address
+    success, _ = ctx.user_manager.add_user(callsign, form.password.data, 'user', status=status,
+                                           callsign=callsign, email=email or None)
+    if not success:
+        flash('This callsign is already registered or waiting for approval.', 'danger')
+        return False
+    ctx.logger.info(f"Registration of {callsign}: {status}.")
+    return True
+
+
+def _registration_answer(ctx, form):
+    """Answer to a registration form: the account is created only if everything is valid."""
+    if form.website.data:   # trap for robots: nothing is stored, the answer is the usual one
+        ctx.logger.warning(f"Registration from {request.remote_addr}: trap field filled.")
+        flash(WAITING, 'info')
+        return redirect(url_for('login'))
+    if not _registration_created(ctx, form):
+        return render_template('register.html', form=form)
+    flash(CREATED if new_account_status(ctx) == ACTIVE else WAITING, 'success' if new_account_status(ctx) == ACTIVE else 'info')
+    return redirect(url_for('login'))
 
 
 def _login_routes(app, ctx):
@@ -90,13 +123,12 @@ def _login_routes(app, ctx):
 def _registration_routes(app, ctx):
     @app.route('/register', methods=['GET', 'POST'])
     def register():
-        """Request of an account: it has to be approved by an administrator (issue #35)."""
-        if (ctx.cfg or {}).get('registration_enabled') is not True:
+        """Self registration: the callsign is the username (issue #35). Off, approved by an administrator, or open."""
+        if registration_mode(ctx.cfg) == 'off':
             flask.abort(404)
         form = RegisterForm()
         if form.validate_on_submit():
-            _registration_answer(ctx, form)
-            return redirect(url_for('register'))
+            return _registration_answer(ctx, form)
         return render_template('register.html', form=form)
 
 

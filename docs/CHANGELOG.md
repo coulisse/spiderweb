@@ -12,6 +12,7 @@ Release: v2.6
 - a `websdr_url` that is not a text is reported in the administration page instead of causing an error
 - security: after login, redirect only to pages of the site
 - new look of the filters of the spot list, usable on phones too: bands and modes are buttons in a toolbar, the active filters are shown and can be removed with a touch, the other filters are in a panel (a sheet from the bottom on phones), and the list is updated at every change, without the *Search* button
+- the users are in a SQLite database (`local/data/users.db`) instead of `users.txt`, which is imported at the first start; the forgotten administrator password is recovered with `python -m lib.user_manager --reset-admin`
 - the filters of the spot list are saved in a technical cookie. Issue: [#83](https://github.com/coulisse/spiderweb/issues/83)
 - custom DXSpider prompts are accepted when reading the connected users. Issue: [#78](https://github.com/coulisse/spiderweb/issues/78)
 - fixed flags of Cabo Verde, Dem. Rep. of the Congo and North Macedonia **MANY THANKS** [@DocViper666](https://github.com/DocViper666)
@@ -33,7 +34,7 @@ Release: v2.6
 - usernames: 4-20 characters, only letters, numbers, dot, dash and underscore (the ':' character corrupted the users file)
 - removed the unused *Editor* profile
 - issue #26: filter on the text of the comment, done by the server so it works on all the spots: words separated by space must all be there, `A|B` means one of the two, and a second box hides the spots with the given words. A client side text search was also in the fork wifi75/spiderweb (Tiziano Cassone, IU3CYV, commit c43f4a6)
-- issue #35: registration of the users, moderated by an administrator (off by default, `registration_enabled`): request at `/register`, approval or rejection in the administration page, temporary password to be sent by email and changed at the first login. Proposed by HB9VQQ; a similar page was shown by videobuff/spiderweb (PA0ESH): this one is written from scratch
+- issue #35: self registration of the users with their callsign (compulsory, it is the username) and a password they choose, so no email is needed. `registration_mode`: `off` (default), `approval` (an administrator approves the account in the administration page) or `open`; requests not answered in 7 days are deleted. Proposed by HB9VQQ; a similar page was shown by videobuff/spiderweb (PA0ESH): this one is written from scratch
 - the page titles show the callsign of the node set in the configuration instead of IU1BOW (idea from the fork DocViper666/spiderweb, OE5JFE)
 - usernames and login accept 3 characters (a callsign can be that short)
 - issue #82: the connection to the database and its pool are managed by SQLAlchemy (with the mariadb connector); the queries stay in plain SQL with bound parameters. The warning of pandas about the connection is gone

@@ -23,7 +23,7 @@
                 {% if messages %}
                     <div class="mb-3">
                         {% for category, message in messages %}
-                            <div class="alert alert-{{ 'danger' if category == 'error' else ('success' if category == 'success' else 'info') }} alert-dismissible fade show" role="alert">
+                            <div class="alert alert-{{ 'danger' if category in ('error', 'danger') else ('success' if category == 'success' else 'info') }} alert-dismissible fade show" role="alert">
                                 {{ message }}
                                 <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
                             </div>
@@ -114,15 +114,6 @@
                 </table>
             </div>
 
-            {% if approved %}
-            <div class="alert alert-success mt-4" role="alert">
-                <h2 class="h5">Account created for {{ approved.username }}</h2>
-                <p class="mb-1">Temporary password (it is shown only now, copy it): <code>{{ approved.password }}</code></p>
-                <p class="mb-2">The user has to choose a new password at the first login.</p>
-                <a class="btn btn-primary btn-sm" href="{{ approved.mailto }}">Send the credentials by email to {{ approved.email }}</a>
-            </div>
-            {% endif %}
-
             {% if registrations %}
             <h2 class="mt-5 mb-3">Registration requests</h2>
             <div class="table-responsive">
@@ -131,15 +122,15 @@
                     <tbody>
                         {% for item in registrations %}
                         <tr>
-                            <td>{{ item.callsign }}</td>
-                            <td>{{ item.email }}</td>
-                            <td>{{ item.time | int | timestamp_utc }}</td>
+                            <td>{{ item.callsign or item.username }}{% if item.source == 'google' %} <span class="badge text-bg-secondary">Google</span>{% endif %}</td>
+                            <td>{{ item.email or '' }}</td>
+                            <td>{{ item.created_at | int | timestamp_utc }}</td>
                             <td class="d-flex gap-2">
-                                <form method="POST" action="{{ url_for('admin_approve_registration', request_id=item.id) }}">
+                                <form method="POST" action="{{ url_for('admin_approve_registration', username=item.username) }}">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                                     <button type="submit" class="btn btn-success btn-sm">Approve</button>
                                 </form>
-                                <form method="POST" action="{{ url_for('admin_reject_registration', request_id=item.id) }}">
+                                <form method="POST" action="{{ url_for('admin_reject_registration', username=item.username) }}">
                                     <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                                     <button type="submit" class="btn btn-danger btn-sm">Reject</button>
                                 </form>

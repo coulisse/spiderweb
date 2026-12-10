@@ -18,8 +18,8 @@ from lib.bandplan import BandPlan
 from lib.datamanager import DataManager
 from lib import password_policy
 from lib.login_throttle import LoginThrottle
-from lib.registrations import RegistrationManager
 from lib.session import SessionInterface
+from lib.settings import google_login_enabled, registration_mode
 from lib.user_manager import UserManager, password_change_required
 from lib.web import admin_routes, api_routes, auth_routes, pages_routes
 from lib.web.context import AppContext
@@ -29,7 +29,7 @@ from lib.web.sessions import setup_sessions
 
 
 def create_app(logger, config=None, data_manager=None, background_tasks=None, user_manager=None,
-               registrations=None, secret_key=None, bandplan=True):
+               secret_key=None, bandplan=True):
     """Builds the application. The services can be given (tests); by default the real ones are created."""
     app = flask.Flask("webapp", root_path=_root_path())
     config = config or AppConfig(logger)
@@ -38,7 +38,6 @@ def create_app(logger, config=None, data_manager=None, background_tasks=None, us
     ctx = AppContext(
         logger, config, data_manager, background_tasks,
         user_manager or UserManager(),
-        registrations or RegistrationManager(),
         login_throttle=LoginThrottle(),
         registration_throttle=LoginThrottle(max_failures=3, window=3600),  # 3 requests per hour from an address
     )
@@ -104,7 +103,9 @@ def _setup_templates(app, ctx):
         cfg = ctx.cfg or {}
         return {"mycallsign": cfg.get("mycallsign", ""),
                 "password_policy": password_policy.page_policy(),
-                "registration_enabled": cfg.get("registration_enabled") is True,
+                "registration_enabled": registration_mode(cfg) != "off",
+                "registration_mode": registration_mode(cfg),
+                "google_login_enabled": google_login_enabled(cfg),
                 "inline_script_nonce": get_nonce()}
 
 

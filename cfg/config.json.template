@@ -12,7 +12,8 @@
     "mail":"foo@bar.com",
     "session_hours": 12,
     "proxy_hops": 0,
-    "registration_enabled": false,
+    "registration_mode": "off",
+    "google_login": { "enabled": false, "client_id": "", "client_secret": "" },
     "websdr_enabled": true,
     "websdr_url": "http://websdr.ewi.utwente.nl:8901/?tune={freq}{mode}",
     "telnet": {

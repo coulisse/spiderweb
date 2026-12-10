@@ -1,0 +1,28 @@
+"""What the configuration says about registrations and logins."""
+
+REGISTRATION_MODES = ("off", "approval", "open")
+PENDING_DAYS = 7   # a request that nobody approves is deleted after these days
+MAX_PENDING = 100  # a flood of requests must not fill the database or the admin page
+
+
+def registration_mode(cfg):
+    """'off' (default), 'approval' (an administrator approves) or 'open' (active at once).
+
+    The key registration_enabled of the first v2.6 builds is read as 'approval'."""
+    cfg = cfg or {}
+    mode = cfg.get("registration_mode")
+    if mode in REGISTRATION_MODES:
+        return mode
+    return "approval" if mode is None and cfg.get("registration_enabled") is True else "off"
+
+
+def google_login(cfg):
+    """The settings of the login with Google (a dict); empty if the login is not configured."""
+    section = (cfg or {}).get("google_login")
+    return section if isinstance(section, dict) else {}
+
+
+def google_login_enabled(cfg):
+    """The login with Google is optional: it is active only if enabled and with id and secret."""
+    section = google_login(cfg)
+    return section.get("enabled") is True and bool(section.get("client_id")) and bool(section.get("client_secret"))

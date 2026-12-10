@@ -6,6 +6,8 @@ from lib.password_policy import check_password
 def password_strength(form, field):
     """Password policy (see lib/password_policy.py)."""
     username = getattr(getattr(form, 'username', None), 'data', None)
+    if username is None:   # registration: the username is the callsign
+        username = getattr(getattr(form, 'callsign', None), 'data', None)
     if username is None:
         username = getattr(form, 'current_username', None)
     reason = check_password(field.data, username)
@@ -36,7 +38,18 @@ class UserForm(FlaskForm):
 
 
 class RegisterForm(FlaskForm):
+    """Registration with a password chosen by the user: the callsign is the username."""
     callsign = StringField('Callsign', validators=[DataRequired(), Length(max=10)])
-    email = StringField('Email', validators=[DataRequired(), Length(max=100)])
+    password = PasswordField('Password', validators=[DataRequired(), password_strength])
+    confirm_password = PasswordField('Confirm password',
+                                     validators=[DataRequired(), EqualTo('password', message='Passwords must match.')])
+    email = StringField('Email (optional)', validators=[Length(max=100)])
     website = StringField('Website')   # hidden trap for robots: a person leaves it empty
-    submit = SubmitField('Send the request')
+    submit = SubmitField('Register')
+
+
+class CallsignForm(FlaskForm):
+    """Callsign of who registers with an external provider (Google)."""
+    callsign = StringField('Callsign', validators=[DataRequired(), Length(max=10)])
+    website = StringField('Website')   # hidden trap for robots
+    submit = SubmitField('Register')

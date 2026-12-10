@@ -1,7 +1,5 @@
 """Administration: users, registration requests, configuration."""
 import json
-import secrets
-import urllib.parse
 
 from flask import redirect, url_for, flash, request
 from flask_login import login_required, current_user
@@ -22,54 +20,29 @@ def _report(ctx, success, message, done, failed, logged):
             ctx.logger.error(logged + message)
 
 
-def _temporary_password(callsign):
-    """A password for a new user, that follows the rules: he has to change it at the first login."""
-    while True:
-        password = secrets.token_urlsafe(12)
-        if check_password(password, callsign) is None:
-            return password
-
-
-def _approval_mailto(ctx, entry, password):
-    """Link that opens the mail program with the credentials, to send them to the new user."""
-    body = (f"Hello {entry['callsign']},\n\nyour account on {request.host_url} has been approved.\n\n"
-            f"Username: {entry['callsign']}\nTemporary password: {password}\n\n"
-            f"Log in at {request.host_url}login : you will be asked to choose a new password.\n")
-    subject = f"Your account on {(ctx.cfg or {}).get('mycallsign', '')} DX cluster"
-    return (f"mailto:{urllib.parse.quote(entry['email'])}?subject={urllib.parse.quote(subject)}"
-            f"&body={urllib.parse.quote(body)}")
-
-
 def _registration_routes(app, ctx):
-    @app.route('/admin/registrations/<request_id>/approve', methods=['POST'])
+    @app.route('/admin/registrations/<username>/approve', methods=['POST'])
     @login_required
     @admin_required
-    def admin_approve_registration(request_id):
-        entry = ctx.registrations.take(request_id)
-        if entry is None:
-            flash('Request not found.', 'danger')
-            return redirect(url_for('admin_dashboard'))
-        # temporary password, shown once to the administrator
-        password = _temporary_password(entry['callsign'])
-        success, message = ctx.user_manager.add_user(entry['callsign'], password, 'user', must_change_password=True)
-        if not success:
-            flash(f'Error: {message}', 'danger')
-            return redirect(url_for('admin_dashboard'))
-        ctx.logger.info(f"Registration of {entry['callsign']} approved by {current_user.username}.")
-        return ctx.render_admin(approved={'username': entry['callsign'], 'password': password,
-                                          'email': entry['email'],
-                                          'mailto': _approval_mailto(ctx, entry, password)})
-
-    @app.route('/admin/registrations/<request_id>/reject', methods=['POST'])
-    @login_required
-    @admin_required
-    def admin_reject_registration(request_id):
-        entry = ctx.registrations.take(request_id)
-        if entry is None:
+    def admin_approve_registration(username):
+        user = ctx.user_manager.get_user_by_username(username)
+        if user is None or user.is_active:
             flash('Request not found.', 'danger')
         else:
-            ctx.logger.info(f"Registration of {entry['callsign']} rejected by {current_user.username}.")
-            flash(f"Request of {entry['callsign']} rejected and deleted.", 'success')
+            ctx.user_manager.approve_user(user.username)
+            ctx.logger.info(f"Registration of {user.username} approved by {current_user.username}.")
+            flash(f'Registration of {user.username} approved: the user can log in now.', 'success')
+        return redirect(url_for('admin_dashboard'))
+
+    @app.route('/admin/registrations/<username>/reject', methods=['POST'])
+    @login_required
+    @admin_required
+    def admin_reject_registration(username):
+        if ctx.user_manager.reject_user(username):
+            ctx.logger.info(f"Registration of {username} rejected by {current_user.username}.")
+            flash(f'Registration of {username} rejected and deleted.', 'success')
+        else:
+            flash('Request not found.', 'danger')
         return redirect(url_for('admin_dashboard'))
 
 

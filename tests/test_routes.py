@@ -6,9 +6,7 @@ from urllib.parse import urlparse
 
 import pytest
 
-from lib import registrations as registrations_module
 from lib import user_manager as user_manager_module
-from lib.registrations import RegistrationManager
 from lib.user_manager import UserManager
 from lib.web import create_app
 
@@ -72,13 +70,12 @@ class FakeSection:
 
 @pytest.fixture
 def services(tmp_path, monkeypatch):
-    monkeypatch.setattr(user_manager_module, "USER_DB_FILE", str(tmp_path / "users.txt"))
-    monkeypatch.setattr(registrations_module, "REGISTRATIONS_FILE", str(tmp_path / "registrations.json"))
+    monkeypatch.setattr(user_manager_module, "USER_DB_FILE", str(tmp_path / "users.db"))
     data = FakeData()
     data.heatmap_cbp = data.bar_graph_spm = data.line_graph_st = data.bubble_graph_hb = data.geo_graph_wdsl = FakeSection()
     data.pfxt = FakePrefixes()
     return {"config": FakeConfig(), "data_manager": data, "background_tasks": FakeBackground(),
-            "user_manager": UserManager(), "registrations": RegistrationManager()}
+            "user_manager": UserManager()}
 
 
 @pytest.fixture
@@ -100,6 +97,10 @@ def make_user(services, name, profile="user", must_change=False):
 
 def login(client, name):
     return client.post("/login", data={"username": name, "password": GOOD_PASSWORD})
+
+
+def login_as(client, name, password):
+    return client.post("/login", data={"username": name, "password": password})
 
 
 # --- pages and security headers ---
@@ -241,17 +242,118 @@ def test_registration_is_off_by_default(client):
     assert client.get("/register").status_code == 404
 
 
-def test_registration_request_and_approval(client, services):
-    services["config"].cfg["registration_enabled"] = True
+REGISTRATION = {"callsign": "iu1new", "password": GOOD_PASSWORD, "confirm_password": GOOD_PASSWORD}
+
+
+def registered(services):
+    """The usernames in the database, without the default administrator that the application creates."""
+    return [u.username for u in services["user_manager"].get_all_users(None) if u.username != "admin"]
+
+
+def register(client, **changes):
+    return client.post("/register", data={**REGISTRATION, **changes})
+
+
+def test_registration_with_approval(client, services):
+    services["config"].cfg["registration_mode"] = "approval"
     make_user(services, "iu1adm", "admin")
-    client.post("/register", data={"callsign": "iu1new", "email": "new@example.org"})
-    pending = services["registrations"].pending()
-    assert len(pending) == 1 and pending[0]["callsign"] == "IU1NEW"
+    response = register(client, email="new@example.org")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/login")
+    new = services["user_manager"].get_user_by_username("IU1NEW")
+    assert new.status == "pending" and new.email == "new@example.org" and new.callsign == "IU1NEW"
+    assert not new.must_change_password     # the password is the one the user chose
+    # it cannot log in until it is approved, and it is told why
+    waiting = login_as(client, "IU1NEW", GOOD_PASSWORD)
+    assert waiting.status_code == 200 and "waiting for the approval" in waiting.get_data(as_text=True)
+    assert client.get("/change_password").status_code == 302
     login(client, "iu1adm")
-    page = client.post(f"/admin/registrations/{pending[0]['id']}/approve").get_data(as_text=True)
-    assert "mailto:new%40example.org" in page
-    new = services["user_manager"].get_user_by_username("IU1NEW") or services["user_manager"].get_user_by_username("iu1new")
-    assert new is not None and new.must_change_password
+    page = client.get("/admin").get_data(as_text=True)
+    assert "IU1NEW" in page and "new@example.org" in page
+    assert client.post("/admin/registrations/IU1NEW/approve").status_code == 302
+    approved = services["user_manager"].get_user_by_username("IU1NEW")
+    assert approved.status == "active" and approved.email is None     # the email is not kept
+    client.get("/logout")
+    assert login_as(client, "IU1NEW", GOOD_PASSWORD).status_code == 302
+
+
+def test_a_rejected_registration_is_deleted_and_the_callsign_is_free_again(client, services):
+    services["config"].cfg["registration_mode"] = "approval"
+    make_user(services, "iu1adm", "admin")
+    register(client)
+    login(client, "iu1adm")
+    assert client.post("/admin/registrations/IU1NEW/reject").status_code == 302
+    assert services["user_manager"].get_user_by_username("IU1NEW") is None
+    assert register(client).status_code == 302
+
+
+def test_open_registration_is_active_at_once(client, services):
+    services["config"].cfg["registration_mode"] = "open"
+    register(client)
+    assert services["user_manager"].get_user_by_username("IU1NEW").status == "active"
+    assert login_as(client, "iu1new", GOOD_PASSWORD).status_code == 302   # the callsign is case insensitive
+
+
+def test_the_old_setting_registration_enabled_means_approval(client, services):
+    services["config"].cfg["registration_enabled"] = True
+    services["config"].cfg.pop("registration_mode", None)
+    register(client)
+    assert services["user_manager"].get_user_by_username("IU1NEW").status == "pending"
+
+
+@pytest.mark.parametrize("changes,message", [
+    ({"callsign": "IU1BOW/P"}, "valid callsign"),
+    ({"callsign": "hello"}, "valid callsign"),
+    ({"password": "short", "confirm_password": "short"}, "at least 15 characters"),
+    ({"password": "passwordpassword", "confirm_password": "passwordpassword"}, "too common"),
+    ({"confirm_password": "another long passphrase 77"}, "must match"),
+    ({"password": "iu1new is my callsign ok", "confirm_password": "iu1new is my callsign ok"}, "username"),
+    ({"email": "not an email"}, "valid email"),
+])
+def test_invalid_registrations_are_refused(client, services, changes, message):
+    services["config"].cfg["registration_mode"] = "open"
+    response = register(client, **changes)
+    assert response.status_code == 200 and message in response.get_data(as_text=True)
+    assert registered(services) == []
+
+
+def test_unknown_prefix_is_refused(client, services):
+    services["config"].cfg["registration_mode"] = "open"
+    services["data_manager"].pfxt = type("NoPrefixes", (), {"find": lambda self, c: {"country": "unknown country"}})()
+    assert "prefix" in register(client).get_data(as_text=True)
+
+
+def test_registered_callsign_cannot_be_registered_again(client, services):
+    services["config"].cfg["registration_mode"] = "open"
+    register(client)
+    other = client.__class__(client.application, client.application.response_class)   # another visitor
+    assert "already registered" in register(other).get_data(as_text=True)
+
+
+def test_registration_requests_are_limited_for_each_address_and_in_total(client, services, monkeypatch):
+    services["config"].cfg["registration_mode"] = "approval"
+    for n in range(3):
+        assert register(client, callsign=f"IU1AB{chr(65 + n)}").status_code == 302
+    assert "Too many requests" in register(client, callsign="IU1ABD").get_data(as_text=True)
+    monkeypatch.setattr("lib.web.auth_routes.MAX_PENDING", 3)
+    other = client.application.test_client()
+    other.environ_base["REMOTE_ADDR"] = "10.9.9.9"
+    assert "waiting" in register(other, callsign="IU1ABE").get_data(as_text=True)
+
+
+def test_robots_that_fill_the_trap_field_store_nothing(client, services):
+    services["config"].cfg["registration_mode"] = "open"
+    assert register(client, website="http://spam.example").status_code == 302
+    assert registered(services) == []
+
+
+def test_old_pending_registrations_expire(services):
+    users = services["user_manager"]
+    users.add_user("IU1OLD", GOOD_PASSWORD, status="pending")
+    users.add_user("IU1NEW", GOOD_PASSWORD, status="pending")
+    with users._db() as db:
+        db.execute("UPDATE users SET created_at = created_at - ? WHERE username = 'IU1OLD'", (8 * 86400,))
+    assert users.purge_pending(7 * 86400) == 1
+    assert [u.username for u in users.pending_users()] == ["IU1NEW"]
 
 
 # --- JSON api ---

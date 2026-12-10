@@ -143,93 +143,25 @@ After the login, the menu bar shows the links *Admin* and *Logout*.
 > - You cannot delete your own user or change your own profile. If at startup there is no administrator at all, `admin` is created with the initial password.
 > - Sessions are closed when the application restarts.
 
-**Forgotten password**: another administrator can set a new one. If there is none, stop the application, delete from `local/data/users.txt` the lines of the administrators (those containing `:admin:`) and start it again: `admin` is created with the initial password.
+**Forgotten password**: another administrator can set a new one. If there is none, stop the application and run, from the folder of the application, `uv run python -m lib.user_manager --reset-admin` (with Docker: `docker exec <container> python -m lib.user_manager --reset-admin`): it deletes the administrators. At the next start `admin` is created with the initial password.
+
+**Where the users are.** In the SQLite database `local/data/users.db` (readable only by its owner). The users of the older versions, in `local/data/users.txt`, are imported at the first start and that file is renamed `users.txt.migrated`.
 
 #### User registration
 
-Off by default. Set `registration_enabled` to `true` in the configuration: a *Register* link appears in the menu bar.
+Off by default. Set `registration_mode` in the configuration (it needs no restart): a *Register* link appears in the menu bar.
 
-1. The visitor enters callsign and email at `/register`. Nothing is created yet. An address can send 3 requests per hour, and 100 requests at most can wait.
-2. The requests are listed in the administration page, in *Registration requests*. Check the callsign (for example on QRZ.com), then press *Approve* or *Reject*.
-3. *Approve* creates the account (username: the callsign, profile *Standard User*) with a random temporary password, **shown only once** in the page together with a button that opens your mail program with the credentials ready to send. The user must choose a new password at the first login.
-4. *Reject* deletes the request. In both cases the email address of the request is deleted.
+| `registration_mode` | what happens |
+|---|---|
+| `off` | no registration (default) |
+| `approval` | the account is created *pending* and works only after an administrator approves it |
+| `open` | the account works at once |
+
+1. The visitor enters at `/register` the **callsign** (compulsory: it is the username, without `/P` or other suffixes; the prefix must be known), the password, and an optional email address. The password follows the [rules](#administration-page) and is chosen by the user: nothing has to be sent by email. An address can send 3 requests per hour, and 100 requests at most can wait.
+2. With `approval`, the requests are listed in the administration page, in *Registration requests*. Check the callsign (for example on QRZ.com), then press *Approve* or *Reject*. Until then the user who logs in is told that the registration is waiting. A request that nobody answers is deleted after 7 days. If somebody registers the callsign of another person, reject the request: the callsign becomes free again.
+3. *Approve* activates the account (profile *Standard User*); *Reject* deletes it. In both cases the email address of the request is deleted.
 
 The account is only for this web site. If your DXSpider requires registered users, you still have to register the callsign there (`set/register CALL` and `set/password CALL password`).
-
-#### Parameters
-
-| **Key** | **Description** |
-|---------|-----------------|
-| `mysql.host`, `mysql.user`, `mysql.passwd`, `mysql.db` | the database where DXSpider writes the spots. A user with read only privileges is enough |
-| `timer.interval` | refresh time of the spot list, in milliseconds |
-| `mycallsign` | callsign of your node, shown in the pages |
-| `mail` | address shown to who wants to connect a node |
-| `telnet.telnet_host`, `telnet.telnet_port` | telnet access of your cluster, shown in the pages and used to read the connected users |
-| `telnet.telnet_user`, `telnet.telnet_password` | account used to read the connected users (see [Telnet](#telnet)); the password is optional |
-| `session_hours` | hours a login stays valid (default `12`, from 1 to 720); applied without a restart |
-| `proxy_hops` | number of reverse proxies in front of the application (default `0`, maximum 5; for example `1` for nginx, `2` for Cloudflare and nginx). With a value above 0 the address and the protocol of the visitor are taken from the `X-Forwarded-For` and `X-Forwarded-Proto` headers: the login limit and the visitor counter work for each visitor and the session cookie is marked *Secure* over https. Leave `0` if there is no proxy: otherwise anybody could forge those headers. A change needs a restart |
-| `registration_enabled` | `true` to let the visitors ask for an account at `/register` (default `false`, see [User registration](#user-registration)) |
-| `websdr_enabled` | `true` (default) shows the headphones icon on each spot, `false` hides it |
-| `websdr_url` | WebSDR opened by the headphones icon of each spot (optional, used when `websdr_enabled` is on). `{freq}` is replaced by the frequency in kHz and `{mode}` by `usb`, `lsb` or `cw`. Set it to an empty text to hide the icon |
-| `menu.menu_list` | menu entries: `label`, `link` and `external` (`true` for links to other sites) |
-
-Changes are applied without restarting; the list of connected users is updated at the next reading (every 7 minutes).
-
-**The `local` Directory**
-
-The `local` directory is used to keep configuration, runtime data, and logs separate from the source code.  
-This structure allows you to personalize your installation and update the project without losing your local data or settings.
-
-- **local/cfg**: contains configuration files.  
-  On first run, if the `local` folder (or `local/cfg`) does not exist, it is created automatically and the main `cfg` folder is copied into `local/cfg`.  
-  **You do not need to modify the main `cfg` folder:** all customizations should be made only in `local/cfg`, since the main one is only used as an initial template.
-- **local/data**: contains data generated and persisted by the application (e.g., visits.json and other runtime files).
-- **local/log**: contains the application’s log files.
-
-- When you update the project, the `local` folder is not overwritten, so you can keep your custom settings and data.
-
-
-#### Telnet
-(for the list of connected users/nodes)
-
-With other necessary settings set up your spiderweb *telnet_user* Callsign and *telnet_password* in the configuration of the administration page
-```console
-"telnet_host": "mysite",  
-"telnet_port": "7300",  
-"telnet_user": "myuser_call",  
-"telnet_password": "myuser_call_password"  
-```   
-
-**For a user to be assigned a password**, the SYSOP needs to use the command bellow **on the DX Spider Cluster**.   
-Password is not propagated across the network for security reasons. Use the command without brackets with a strong password e.g. SET/PASSWORD AB1CD 1234  
-```console
-SET/PASSWORD <myuser_call> <myuser_call_password>
-```  
-If we isolate our spiderweb user it will be able to connect to Node but it will not broadcast anything to the network, neither PC92 nor spots or ann. Everything will stay on our node and it will show up as a connected user. Use the command without brackets e.g. SET/ISOLATE AB1CD  
-
-```console
-SET/ISOLATE <myuser_call>
-```
-
-Maybe on this occasion we set up some basic user data with SPOOF command. This command allows SYSOP to pretend that you are doing the command as the user you specify. Use your own information for "myuser_call" e.g. SPOOF AB1CD SET/NAME Spiderweb  
-```console
-SPOOF <myuser_call> SET/NAME Spiderweb  
-SPOOF <myuser_call> SET/QTH Cerkno  
-SPOOF <myuser_call> SET/QRA JN66XD  
-SPOOF <myuser_call> SET/HOME S50CLX  
-```
-
-If for some reason the password for the spiderweb user on the DX Cluster Node needs to be changed, do so with the command:  
-```console
-SPOOF <myuser_call> SET/PASSWORD  
-```
-To change the password you must enter old and a new password.  
-```console
-Enter old password: 
-Enter new password:  
-Re-enter new password:  
-Password changed  
-```
 
 #### Login with Google
 

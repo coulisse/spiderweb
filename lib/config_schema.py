@@ -1,8 +1,10 @@
 """Validation of config.json, and masking of its secrets in the administration page."""
 import copy
 
+from lib.settings import REGISTRATION_MODES
+
 MASK = "********"
-SECRETS = (("mysql", "passwd"), ("telnet", "telnet_password"))
+SECRETS = (("mysql", "passwd"), ("telnet", "telnet_password"), ("google_login", "client_secret"))
 LIMITS = {"mycallsign": 20, "mail": 100, "websdr_url": 500, "label": 50, "link": 300, "host": 255, "text": 100}
 MIN_TIMER_MS = 1000
 MAX_PROXY_HOPS = 5
@@ -52,6 +54,8 @@ def _check_site(errors, cfg):
     for flag in ("registration_enabled", "websdr_enabled"):
         if flag in cfg and not isinstance(cfg[flag], bool):
             errors.append(f"{flag}: must be true or false")
+    if cfg.get("registration_mode", "off") not in REGISTRATION_MODES:
+        errors.append("registration_mode: must be off, approval or open")
     if not _whole_number(cfg.get("session_hours", 12), 1, MAX_SESSION_HOURS):
         errors.append(f"session_hours: a number of hours between 1 and {MAX_SESSION_HOURS}")
     if not _whole_number(cfg.get("proxy_hops", 0), 0, MAX_PROXY_HOPS):
@@ -79,6 +83,32 @@ def _check_telnet(errors, cfg):
     _text(errors, "telnet.telnet_password", telnet.get("telnet_password", ""), LIMITS["text"], required=False)
 
 
+def _check_google_login(errors, cfg):
+    """Optional section: the login with Google. With enabled = true it needs the id and the secret of the client."""
+    if "google_login" not in cfg:
+        return
+    section = cfg["google_login"]
+    if not isinstance(section, dict):
+        errors.append("google_login: must be an object")
+        return
+    if "enabled" in section and not isinstance(section["enabled"], bool):
+        errors.append("google_login.enabled: must be true or false")
+    for key in ("client_id", "client_secret", "redirect_uri"):
+        _text(errors, f"google_login.{key}", section.get(key, ""), LIMITS["link"], required=False)
+    if section.get("enabled") is True:
+        for key in ("client_id", "client_secret"):
+            if not section.get(key):
+                errors.append(f"google_login.{key}: needed when the login with Google is enabled")
+    redirect = section.get("redirect_uri")
+    if isinstance(redirect, str) and redirect and not _safe_redirect(redirect):
+        errors.append("google_login.redirect_uri: an https address (http only for localhost) ending with /auth/google/callback")
+
+
+def _safe_redirect(url):
+    return url.endswith("/auth/google/callback") and (
+        url.startswith("https://") or url.startswith(("http://localhost", "http://127.0.0.1")))
+
+
 def _check_menu_entry(errors, where, entry):
     if not isinstance(entry, dict):
         errors.append(f"{where}: must be an object")
@@ -104,7 +134,7 @@ def validate_config(cfg):
     if not isinstance(cfg, dict):
         return ["the configuration must be a JSON object"]
     errors = []
-    for check in (_check_database, _check_site, _check_telnet, _check_menu):
+    for check in (_check_database, _check_site, _check_telnet, _check_menu, _check_google_login):
         check(errors, cfg)
     return errors
 

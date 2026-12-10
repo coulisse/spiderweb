@@ -1,37 +1,82 @@
 # lib/user_manager.py
-import fcntl
+"""The users of the web site, in a SQLite database (local/data/users.db).
+
+A user can have a password, a linked identity of an external provider (Google), or both.
+A user whose registration is not approved yet has the status 'pending': it cannot log in.
+Before v2.6 the users were in local/data/users.txt: that file is imported the first time and kept as
+users.txt.migrated.
+"""
+import contextlib
 import hashlib
 import hmac
-import os
-import time
 import logging
-from werkzeug.security import generate_password_hash, check_password_hash
+import os
+import sqlite3
+import time
+
 from flask_login import UserMixin
+from werkzeug.security import generate_password_hash, check_password_hash
 
 logger = logging.getLogger(__name__)
 
-# User file in the format: username:profile:hashed_password:must_change_password (boolean as 0 or 1)
-USER_DB_FILE = 'local/data/users.txt' 
+USER_DB_FILE = 'local/data/users.db'
+LEGACY_USER_FILE = 'users.txt'   # in the same folder of the database
+
+PROFILES = ("user", "admin")
+ACTIVE = "active"
+PENDING = "pending"
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+    username TEXT PRIMARY KEY COLLATE NOCASE,
+    profile TEXT NOT NULL,
+    password_hash TEXT,
+    must_change_password INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'active',
+    callsign TEXT,
+    email TEXT,
+    source TEXT NOT NULL DEFAULT 'local',
+    created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS identities (
+    provider TEXT NOT NULL,
+    subject TEXT NOT NULL,
+    username TEXT NOT NULL COLLATE NOCASE REFERENCES users(username) ON DELETE CASCADE ON UPDATE CASCADE,
+    PRIMARY KEY (provider, subject)
+);
+"""
+
 
 class User(UserMixin):
-    def __init__(self, id, username, password_hash, profile, must_change_password=False):
+    def __init__(self, id, username, password_hash, profile, must_change_password=False,
+                 status=ACTIVE, callsign=None, email=None, source="local", created_at=0):
         self.id = id # Corresponds to username for simplicity
         self.username = username
-        self.password_hash = password_hash
+        self.password_hash = password_hash   # None for who logs in only with an external provider
         self.profile = profile
-        # The 'is_active' property is handled by UserMixin and should not be set directly.
         self.must_change_password = must_change_password
+        self.status = status
+        self.callsign = callsign
+        self.email = email
+        self.source = source
+        self.created_at = created_at
+
+    @property
+    def is_active(self):
+        """A user waiting for the approval of the registration cannot log in."""
+        return self.status == ACTIVE
+
+    @property
+    def has_password(self):
+        return bool(self.password_hash)
 
     def session_fingerprint(self):
         """Changes when the password changes: the sessions opened before are not valid any more."""
-        return hashlib.sha256(self.password_hash.encode()).hexdigest()[:24]
+        return hashlib.sha256(f"{self.password_hash or ''}:{self.status}".encode()).hexdigest()[:24]
 
     def get_id(self):
         # the usernames cannot contain ':'
         return f"{self.id}:{self.session_fingerprint()}"
-
-
-PROFILES = ("user", "admin")
 
 
 def password_change_required(user, endpoint):
@@ -40,113 +85,68 @@ def password_change_required(user, endpoint):
                 and user.is_authenticated and user.must_change_password)
 
 
+def _user(row):
+    return User(row["username"], row["username"], row["password_hash"], row["profile"],
+                bool(row["must_change_password"]), row["status"], row["callsign"], row["email"],
+                row["source"], row["created_at"])
+
+
 class UserManager:
-    def __init__(self):
-        self._ensure_user_file_exists()
+    def __init__(self, path=None):
+        self.path = path or USER_DB_FILE
+        folder = os.path.dirname(self.path)
+        if folder:
+            os.makedirs(folder, exist_ok=True)
+        if not os.path.exists(self.path):
+            # readable only by its owner
+            os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))
+        with self._db() as db:
+            db.executescript(SCHEMA)
+        self._import_legacy_file()
 
-    def _ensure_user_file_exists(self):
-        """Ensures the user file exists."""
-        if not os.path.exists(USER_DB_FILE):
-            logger.info(f"User file not found at {USER_DB_FILE}. Creating it.")
-            try:
-                # Create an empty file if it doesn't exist
-                with open(USER_DB_FILE, 'w') as f:
-                    pass
-            except Exception as e:
-                logger.error(f"Error creating user file: {e}")
-                raise
-
-    def _acquire_file_lock(self, f):
-        """Attempts to acquire an exclusive lock on the file without blocking."""
+    @contextlib.contextmanager
+    def _db(self):
+        """A connection for one operation: committed if it ends well, always closed."""
+        db = sqlite3.connect(self.path, timeout=10)
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
         try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB) # LOCK_NB for non-blocking
-            return True
-        except BlockingIOError:
-            return False # Lock not available
-        except Exception as e:
-            logger.error(f"Unexpected error acquiring lock: {e}")
-            return False
+            with db:
+                yield db
+        finally:
+            db.close()
 
-    def _release_file_lock(self, f):
-        """Releases the lock on the file."""
-        fcntl.flock(f, fcntl.LOCK_UN)
+    def _import_legacy_file(self):
+        """Users of the old format user:profile:hash:must_change_password, imported once."""
+        legacy = os.path.join(os.path.dirname(self.path), LEGACY_USER_FILE)
+        if not os.path.exists(legacy):
+            return
+        with self._db() as db:
+            if db.execute("SELECT 1 FROM users LIMIT 1").fetchone():
+                return   # the database is already in use: the old file is not imported
+            count = 0
+            with open(legacy) as f:
+                for line in f:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        main_data, must_change = line.rsplit(':', 1)
+                        username, profile, password_hash = main_data.split(':', 2)
+                    except ValueError:
+                        logger.warning("Malformed line in the old user file: ignored")
+                        continue
+                    db.execute("INSERT OR IGNORE INTO users (username, profile, password_hash, must_change_password,"
+                               " created_at) VALUES (?, ?, ?, ?, ?)",
+                               (username, profile, password_hash, 1 if must_change == '1' else 0, int(time.time())))
+                    count += 1
+        try:
+            os.replace(legacy, legacy + ".migrated")
+        except OSError as e:
+            logger.warning(f"Old user file not renamed: {e}")
+        logger.info(f"{count} user(s) imported from {legacy}")
 
-    def _read_users_from_file(self, max_retries=10, delay_seconds=0.05):
-        """Reads all users from the file with retry and lock management, in user:profile:hash:must_change_password format."""
-        for attempt in range(max_retries):
-            try:
-                # Open in r+ mode to be able to seek(0) and truncate after reading if necessary
-                with open(USER_DB_FILE, 'r+') as f: 
-                    if self._acquire_file_lock(f):
-                        users = {}
-                        try:
-                            f.seek(0) # Ensure reading from the beginning
-                            for line in f:
-                                line = line.strip()
-                                if line:
-                                    # --- START CORRECTION HERE ---
-                                    # Split by the LAST colon to get the must_change_password flag
-                                    # This assumes the must_change_password flag is always the last part
-                                    main_data, must_change_str = line.rsplit(':', 1)
-                                    must_change_password = True if must_change_str == '1' else False
-                                    
-                                    # Now split the main_data by the FIRST TWO colons
-                                    # This correctly separates username, profile, and the full hashed_password
-                                    parts = main_data.split(':', 2)
-                                    
-                                    if len(parts) == 3: # Expecting username, profile, hashed_password
-                                        username, profile, hashed_password = parts
-                                        users[username] = User(username, username, hashed_password, profile, must_change_password)
-                                    else:
-                                        logger.warning(f"Malformed line in user file after rsplit: {line}")
-                                    # --- END CORRECTION HERE ---
-                            return users
-                        except Exception as e:
-                            logger.error(f"Error reading user file content (attempt {attempt + 1}): {e}")
-                            raise # Re-raise to handle the error after finally
-                        finally:
-                            self._release_file_lock(f)
-                    else:
-                        logger.debug(f"Lock not available for reading, retrying... (attempt {attempt + 1}/{max_retries})")
-                        time.sleep(delay_seconds)
-            except FileNotFoundError:
-                logger.warning(f"User file {USER_DB_FILE} not found during read (attempt {attempt + 1}).")
-                self._ensure_user_file_exists() # Attempt to recreate it
-                time.sleep(delay_seconds)
-            except Exception as e:
-                logger.error(f"Generic error during user file read (attempt {attempt + 1}): {e}")
-                time.sleep(delay_seconds)
-        logger.critical(f"Failed to read user file after {max_retries} attempts.")
-        return {} # Return an empty dictionary if it fails after all attempts
-
-    def _write_users_to_file(self, users_dict, max_retries=10, delay_seconds=0.05):
-        """Writes all users to the file with retry and lock management, in user:profile:hash:must_change_password format."""
-        for attempt in range(max_retries):
-            try:
-                # Open in w+ mode to truncate and write from the beginning
-                with open(USER_DB_FILE, 'w+') as f: 
-                    if self._acquire_file_lock(f):
-                        try:
-                            for username, user in users_dict.items():
-                                must_change_str = '1' if user.must_change_password else '0'
-                                f.write(f"{user.username}:{user.profile}:{user.password_hash}:{must_change_str}\n")
-                            # Important to remove residual data if the new content is shorter
-                            f.truncate() 
-                            return True
-                        except Exception as e:
-                            logger.error(f"Error during actual data writing (attempt {attempt + 1}): {e}")
-                            raise
-                        finally:
-                            self._release_file_lock(f)
-                    else:
-                        logger.debug(f"Lock not available for writing, retrying... (attempt {attempt + 1}/{max_retries})")
-                        time.sleep(delay_seconds)
-            except Exception as e:
-                logger.error(f"Generic error during file write operation (attempt {attempt + 1}): {e}")
-                time.sleep(delay_seconds)
-        logger.critical(f"Failed to write user file after {max_retries} attempts.")
-        return False
-
+    # ---- reading
     def get_user_by_id(self, user_id):
         """The user of a session: the id is 'username:fingerprint of the password', see User.get_id."""
         username, _, fingerprint = str(user_id).partition(":")
@@ -156,25 +156,43 @@ class UserManager:
         return None
 
     def get_user_by_username(self, username):
-        users = self._read_users_from_file()
-        return users.get(username)
+        with self._db() as db:
+            row = db.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+        return _user(row) if row else None
 
-    def add_user(self, username, password, profile="user", must_change_password=False):
-        users = self._read_users_from_file()
-        if username in users:
+    def get_all_users(self, status=ACTIVE):
+        """The users with this status (default: the active ones); status None for all."""
+        sql, params = "SELECT * FROM users", ()
+        if status:
+            sql, params = sql + " WHERE status = ?", (status,)
+        with self._db() as db:
+            return [_user(row) for row in db.execute(sql + " ORDER BY username", params)]
+
+    def verify_user(self, username, password):
+        """The user if the password is right, whatever its status (see User.is_active)."""
+        user = self.get_user_by_username(username)
+        if user and user.has_password and check_password_hash(user.password_hash, password):
+            logger.info(f"Login successful for user: {username}")
+            return user
+        logger.warning(f"Login attempt failed for user: {username}")
+        return None
+
+    # ---- changes
+    def add_user(self, username, password, profile="user", must_change_password=False,
+                 status=ACTIVE, callsign=None, email=None, source="local"):
+        """Create a user. The password can be None: the user will log in with an external provider."""
+        hashed = generate_password_hash(password) if password else None
+        try:
+            with self._db() as db:
+                db.execute("INSERT INTO users (username, profile, password_hash, must_change_password, status,"
+                           " callsign, email, source, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                           (username, profile, hashed, 1 if must_change_password else 0, status, callsign,
+                            email, source, int(time.time())))
+        except sqlite3.IntegrityError:
             logger.warning(f"Attempt to add existing user: {username}")
             return False, "User already exists."
-        
-        hashed_password = generate_password_hash(password)
-        new_user = User(username, username, hashed_password, profile, must_change_password)
-        users[username] = new_user
-
-        if self._write_users_to_file(users):
-            logger.info(f"User '{username}' added successfully.")
-            return True, "User added successfully."
-        else:
-            logger.error(f"Failed to add user '{username}'.")
-            return False, "Error adding user."
+        logger.info(f"User '{username}' added successfully.")
+        return True, "User added successfully."
 
     def ensure_admin(self, username, password):
         """Create the default administrator, only if there is no administrator at all."""
@@ -185,63 +203,111 @@ class UserManager:
         if not success:
             logger.error(f"Error creating default admin user: {message}")
 
-    def verify_user(self, username, password):
-        users = self._read_users_from_file()
-        user = users.get(username)
-        if user and check_password_hash(user.password_hash, password):
-            logger.info(f"Login successful for user: {username}")
-            return user
-        logger.warning(f"Login attempt failed for user: {username}")
-        return None
+    def _update(self, username, assignments, values, missing, ok):
+        with self._db() as db:
+            cursor = db.execute(f"UPDATE users SET {assignments} WHERE username = ?", (*values, username))  # nosec B608
+        if cursor.rowcount == 0:
+            logger.warning(f"{missing}: {username}")
+            return False, "User not found."
+        return True, ok
 
     def update_user_password(self, username, new_password, must_change_password=False):
-        users = self._read_users_from_file()
-        user = users.get(username)
-        if not user:
-            logger.warning(f"Attempt to change password for non-existent user: {username}")
-            return False, "User not found."
-
-        user.password_hash = generate_password_hash(new_password)
-        user.must_change_password = must_change_password
-
-        if self._write_users_to_file(users):
+        success, message = self._update(
+            username, "password_hash = ?, must_change_password = ?",
+            (generate_password_hash(new_password), 1 if must_change_password else 0),
+            "Attempt to change password for non-existent user", "Password updated successfully.")
+        if success:
             logger.info(f"Password for user '{username}' updated successfully.")
-            return True, "Password updated successfully."
-        else:
-            logger.error(f"Failed to update password for user '{username}'.")
-            return False, "Error updating password."
+        return success, message
 
     def update_user_profile(self, username, new_profile):
-        users = self._read_users_from_file()
-        user = users.get(username)
-        if not user:
-            logger.warning(f"Attempt to change profile for non-existent user: {username}")
-            return False, "User not found."
-        
         if new_profile not in PROFILES:
             return False, "Unknown profile."
-        user.profile = new_profile
-
-        if self._write_users_to_file(users):
+        success, message = self._update(username, "profile = ?", (new_profile,),
+                                        "Attempt to change profile for non-existent user", "Profile updated successfully.")
+        if success:
             logger.info(f"Profile for user '{username}' updated successfully to '{new_profile}'.")
-            return True, "Profile updated successfully."
-        else:
-            logger.error(f"Failed to update profile for user '{username}'.")
-            return False, "Error updating profile."
+        return success, message
 
     def delete_user(self, username):
-        users = self._read_users_from_file()
-        if username not in users:
+        with self._db() as db:
+            cursor = db.execute("DELETE FROM users WHERE username = ?", (username,))
+        if cursor.rowcount == 0:
             logger.warning(f"Attempt to delete non-existent user: {username}")
             return False, "User not found."
-        
-        del users[username]
-        if self._write_users_to_file(users):
-            logger.info(f"User '{username}' deleted successfully.")
-            return True, "User deleted successfully."
-        else:
-            logger.error(f"Failed to delete user '{username}'.")
-            return False, "Error deleting user."
+        logger.info(f"User '{username}' deleted successfully.")
+        return True, "User deleted successfully."
 
-    def get_all_users(self):
-        return list(self._read_users_from_file().values())
+    # ---- registrations waiting for the approval
+    def pending_users(self):
+        return sorted(self.get_all_users(PENDING), key=lambda user: user.created_at)
+
+    def count_pending(self):
+        with self._db() as db:
+            return db.execute("SELECT count(*) FROM users WHERE status = ?", (PENDING,)).fetchone()[0]
+
+    def approve_user(self, username):
+        """Activate a registration; the email of the request is not needed any more."""
+        success, message = self._update(username, "status = ?, email = NULL", (ACTIVE,),
+                                        "Attempt to approve non-existent user", "User approved.")
+        return success, message
+
+    def reject_user(self, username):
+        """Delete a registration that is still waiting; a user already active is never deleted here."""
+        with self._db() as db:
+            cursor = db.execute("DELETE FROM users WHERE username = ? AND status = ?", (username, PENDING))
+        return cursor.rowcount > 0
+
+    def purge_pending(self, max_age_seconds):
+        """Delete the requests waiting for longer than max_age_seconds. Return how many."""
+        with self._db() as db:
+            cursor = db.execute("DELETE FROM users WHERE status = ? AND created_at < ?",
+                                (PENDING, int(time.time()) - max_age_seconds))
+        return cursor.rowcount
+
+    # ---- identities of external providers
+    def get_user_by_identity(self, provider, subject):
+        with self._db() as db:
+            row = db.execute("SELECT u.* FROM users u JOIN identities i ON i.username = u.username"
+                             " WHERE i.provider = ? AND i.subject = ?", (provider, subject)).fetchone()
+        return _user(row) if row else None
+
+    def link_identity(self, username, provider, subject):
+        """Link the account of a provider to a user. False if it is already linked to somebody."""
+        try:
+            with self._db() as db:
+                db.execute("INSERT INTO identities (provider, subject, username) VALUES (?, ?, ?)",
+                           (provider, subject, username))
+        except sqlite3.IntegrityError:
+            return False
+        return True
+
+    def unlink_identity(self, username, provider):
+        with self._db() as db:
+            cursor = db.execute("DELETE FROM identities WHERE username = ? AND provider = ?", (username, provider))
+        return cursor.rowcount > 0
+
+    def has_identity(self, username, provider):
+        with self._db() as db:
+            return db.execute("SELECT 1 FROM identities WHERE username = ? AND provider = ?",
+                              (username, provider)).fetchone() is not None
+
+
+def reset_admin(path=None):
+    """Delete the administrators: at the next start of the application `admin` is created again with the
+    initial password. For who has forgotten the password and has no other administrator."""
+    manager = UserManager(path)
+    names = [user.username for user in manager.get_all_users() if user.profile == "admin"]
+    for name in names:
+        manager.delete_user(name)
+    return names
+
+
+if __name__ == "__main__":
+    import sys
+    if sys.argv[1:] == ["--reset-admin"]:
+        deleted = reset_admin()
+        print(f"Administrators deleted: {', '.join(deleted) or 'none'}. "
+              "Start the application: 'admin' is created with the initial password.")
+    else:
+        print("usage: python -m lib.user_manager --reset-admin")
