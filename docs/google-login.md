@@ -80,7 +80,8 @@ In **Audience**, under *Publishing status*, press **Publish app** and confirm: t
    ```
 
    Rules: `https`, your real domain, no final `/`, no `*`. It must be identical to the one the application uses.
-   To try the application on your computer, you can add a second address: `http://localhost:5000/auth/google/callback`
+   If the site answers on several addresses (for example `www.` and a test site), add **one URI for each**, with the
+   same path. To try the application on your computer, add `http://localhost:5000/auth/google/callback`
    (use the port you really use).
 5. Press **Create**.
 
@@ -103,11 +104,26 @@ Open the administration page of Spiderweb (`/admin`), *Configuration*, and add t
 }
 ```
 
+(`redirect_uri` is optional: see the next section.)
+
 or write the same in `local/cfg/config.json` and restart.
 
 **The secret is a password.** Do not write it in the README, in an issue, in a chat or in a repository, and do not
 put it in the Docker image (the configuration stays in the mounted `local` folder). If it leaks: in *Clients* create a new
 secret, put it in the configuration, then disable the old one.
+
+## Several domains, and no domain in the program
+
+No address is written in the program: the return address is built from the address the visitor used
+(`https://<your site>/auth/google/callback`), so every installation works with its own domain.
+Each address you use has to be registered in step 5; the *Authorized domains* of step 2 can be the main domain only
+(`example.org` covers `www.example.org` and `test.example.org`).
+
+If the address seen by the application is wrong (an unusual proxy), write the exact one in the configuration:
+`"redirect_uri": "https://dx.example.org/auth/google/callback"`.
+
+The login with Google is **optional and off by default**. Without the `google_login` block, or with `"enabled": false`,
+the application has no Google routes, shows no button and never connects to Google.
 
 ## If it does not work
 
