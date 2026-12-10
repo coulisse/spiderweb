@@ -1,3 +1,2 @@
-# FILE: .bandit
 [bandit]
-skips = B312
+skips: B312
