@@ -231,6 +231,10 @@ Re-enter new password:
 Password changed  
 ```
 
+#### Login with Google
+
+In development for v2.6: users will be able to register and log in with their Google account. It works only with https and needs an application created on Google (client id and secret): follow the guide [Login with Google](docs/google-login.md).
+
 #### Sessions and secret keys
 - **Lifetime.** A session lasts `session_hours` hours from the login (default 12, from 1 to 720); then the login is asked again.
 - **Password.** When a password is changed or reset, the sessions opened with the old one stop working at once.
