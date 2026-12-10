@@ -449,3 +449,44 @@ span.search-callsign {
 		padding-top: 1.25rem;
 	}
 }
+
+/* Rules of the password, with their state while it is typed */
+.password-rules {
+	margin: 0.4rem 0 0;
+	padding: 0;
+	list-style: none;
+	font-size: 0.85rem;
+}
+
+.password-rules-compact {
+	font-size: 0.75rem;
+}
+
+.password-rule,
+.password-summary {
+	display: flex;
+	align-items: center;
+	gap: 0.35rem;
+}
+
+.password-summary {
+	margin-top: 0.25rem;
+	font-weight: 600;
+}
+
+.password-rule-ok {
+	color: #146c43;
+}
+
+.password-rule-bad {
+	color: #b02a37;
+}
+
+.password-rule-wait {
+	color: #6c757d;
+}
+
+.password-rule-detail {
+	color: inherit;
+	opacity: 0.8;
+}

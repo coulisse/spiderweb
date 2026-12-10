@@ -28,6 +28,7 @@ Release: v2.6
 - security: the initial password must be changed before using the administration
 - security: the default admin user is created only if there is no administrator
 - administrators cannot change their own profile
+- the pages where a password is set (change password, new user, password of a user) show the rules and, while the password is typed, which ones it satisfies and whether it is acceptable; the same check is done by the server
 - new password policy following NIST SP 800-63B: at least 15 characters, no composition rules, common passwords refused; also applied when an administrator sets a password, which now has to be changed at the next login
 - usernames: 4-20 characters, only letters, numbers, dot, dash and underscore (the ':' character corrupted the users file)
 - removed the unused *Editor* profile

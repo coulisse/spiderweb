@@ -16,6 +16,7 @@ from lib.appconfig import AppConfig
 from lib.backgroundtaskmanager import BackgroundTaskManager
 from lib.bandplan import BandPlan
 from lib.datamanager import DataManager
+from lib import password_policy
 from lib.login_throttle import LoginThrottle
 from lib.registrations import RegistrationManager
 from lib.session import SessionInterface
@@ -102,6 +103,7 @@ def _setup_templates(app, ctx):
     def inject_site_data():
         cfg = ctx.cfg or {}
         return {"mycallsign": cfg.get("mycallsign", ""),
+                "password_policy": password_policy.page_policy(),
                 "registration_enabled": cfg.get("registration_enabled") is True,
                 "inline_script_nonce": get_nonce()}
 

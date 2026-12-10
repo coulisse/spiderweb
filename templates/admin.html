@@ -36,6 +36,7 @@
             <form method="POST" action="{{ url_for('admin_add_user') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                 {{ add_user_form.hidden_tag() }}
+                {% include "_password_rules.html" %}
                 <div class="mb-3">
                     {{ add_user_form.username.label(class="form-label") }}
                     {{ add_user_form.username(class="form-control") }}
@@ -45,7 +46,7 @@
                 </div>
                 <div class="mb-3">
                     {{ add_user_form.password.label(class="form-label") }}
-                    {{ add_user_form.password(class="form-control") }}
+                    {{ add_user_form.password(class="form-control", autocomplete="new-password", data_password_check="", data_username_input="#username") }}
                     {% for error in add_user_form.password.errors %}
                         <div class="text-danger small mt-1">{{ error }}</div>
                     {% endfor %}
@@ -82,7 +83,7 @@
                                     <form method="POST" action="{{ url_for('admin_update_user_password', username=user.username) }}" class="flex-grow-1">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                                         <div class="input-group">
-                                            <input type="password" name="new_password_for_{{ user.username }}" placeholder="New password (min. 15 characters)" required minlength="15" class="form-control form-control-sm">
+                                            <input type="password" name="new_password_for_{{ user.username }}" placeholder="New password (min. {{ password_policy.min }} characters)" required minlength="{{ password_policy.min }}" autocomplete="new-password" data-password-check="compact" data-username="{{ user.username }}" class="form-control form-control-sm">
                                             <button type="submit" class="btn btn-warning btn-sm">Change Pass</button>
                                         </div>
                                     </form>
@@ -175,5 +176,7 @@
 {% block app_scripts %}
 {% endblock %}
 {% block inline_scripts %}
+    {% include "_password_policy.html" %}
     <script defer src="static/js/rel/admin_scripts.min.js"></script>
+    <script defer src="static/js/rel/password_check.min.js"></script>
 {% endblock %}

@@ -17,6 +17,12 @@ dxcluster123 spiderweb123 hamradio hamradio123 radioamateur
 """.split())
 
 
+def page_policy():
+    """The rules in a form that the pages can read: the browser shows live if a password is acceptable.
+    The server checks the password again, this is only a help for who types."""
+    return {"min": MIN_LENGTH, "max": MAX_LENGTH, "common": sorted(COMMON)}
+
+
 def _stripped(text):
     return "".join(c for c in text.lower() if c.isalpha())
 

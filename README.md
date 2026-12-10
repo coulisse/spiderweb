@@ -135,7 +135,7 @@ From the administration page you can:
 
 After the login, the menu bar shows the links *Admin* and *Logout*.
 
-**Password rules** (NIST SP 800-63B): at least 15 characters (up to 128), any character allowed. A passphrase of some words is the best choice. Composition rules (uppercase, digits, symbols) are not required, since they lead to predictable passwords; instead the common passwords (like `password` or `qwerty`) and the ones containing the username are refused.
+**Password rules** (NIST SP 800-63B): at least 15 characters (up to 128), any character allowed. A passphrase of some words is the best choice. Composition rules (uppercase, digits, symbols) are not required, since they lead to predictable passwords; instead the common passwords (like `password` or `qwerty`) and the ones containing the username are refused. Wherever a password is set (change password, new user, password of a user), the page lists the rules and shows while you type which ones are satisfied and whether the password is acceptable; the server checks it again anyway.
 
 > **Important**
 > - Spiderweb works both with **http** and with **https**. With plain http the password of the login travels unencrypted: if the site is reachable from the Internet, or from a network you don't trust, put it behind HTTPS (for example with a reverse proxy or Cloudflare). Over https the session cookie is also marked *Secure*; behind a proxy that terminates https the cookie is marked only if you declare the proxy (see `proxy_hops` below).

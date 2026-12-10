@@ -447,3 +447,25 @@ def test_the_enumerations_follow_the_configuration(client):
 def test_code_spans_are_shown_as_code_and_the_rest_is_escaped():
     from lib.web import code_spans
     assert str(code_spans("use `a<b` or <script>")) == "use <code>a&lt;b</code> or &lt;script&gt;"
+
+
+# --- the rules of the password are shown where a password is set ---
+
+def test_change_password_page_shows_the_rules_and_the_check(client, services):
+    make_user(services, "iu1bow")
+    login(client, "iu1bow")
+    html = client.get("/change_password").get_data(as_text=True)
+    assert "at least 15 characters" in html and "up to 128" in html
+    assert 'id="password-policy"' in html and "password_check.min.js" in html
+    assert 'data-password-check' in html and 'data-username="iu1bow"' in html
+    assert 'data-password-confirm="#new_password"' in html
+
+
+def test_admin_page_shows_the_rules_and_the_check(client, services):
+    make_user(services, "iu1adm", "admin")
+    make_user(services, "iu1bow")
+    login(client, "iu1adm")
+    html = client.get("/admin").get_data(as_text=True)
+    assert "at least 15 characters" in html and 'id="password-policy"' in html
+    assert 'data-username-input="#username"' in html          # new user: the name typed in the form
+    assert 'data-password-check="compact"' in html and 'data-username="iu1bow"' in html  # one line for each user
