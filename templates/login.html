@@ -51,6 +51,12 @@
         <div class="d-grid gap-2">
             {{ form.submit(class="btn btn-primary") }}
         </div>
+        {% if google_login_available %}
+        <div class="text-center my-3 text-muted small">or</div>
+        <div class="d-grid gap-2">
+            <a class="btn btn-outline-secondary" href="{{ url_for('google_login_start', next=request.args.get('next')) }}">Continue with Google</a>
+        </div>
+        {% endif %}
     </form>
 </div>
 

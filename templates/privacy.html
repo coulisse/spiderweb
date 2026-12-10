@@ -110,6 +110,11 @@
 	<p>If you register, we store your callsign (it is your username) and your password, only as a hash that cannot be read
 		back. The email address is optional: it is stored only until an administrator answers your request, then it is
 		deleted. An account that nobody approves is deleted after 7 days.</p>
+	{% if google_login_available %}
+	<p>If you register or log in with your Google account, the site receives from Google your Google user id, which links
+		the Google account to your account here, and your email address, which is kept only until an administrator answers
+		your request. The site never receives your Google password.</p>
+	{% endif %}
 	{% endif %}
 	<h2>Children's Information</h2>
 	<p>Another part of our priority is adding protection for children while using the internet. We encourage parents and

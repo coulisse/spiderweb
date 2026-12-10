@@ -151,6 +151,7 @@ After the login, the menu bar shows the links *Admin* and *Logout*.
 
 Off by default. Set `registration_mode` in the configuration (it needs no restart): a *Register* link appears in the menu bar.
 
+| `google_login` | `{"enabled": false, "client_id": "", "client_secret": ""}`: login with Google, see [Login with Google](docs/google-login.md). The secret is hidden in the administration page |
 | `registration_mode` | what happens |
 |---|---|
 | `off` | no registration (default) |
@@ -165,7 +166,7 @@ The account is only for this web site. If your DXSpider requires registered user
 
 #### Login with Google
 
-In development for v2.6: users will be able to register and log in with their Google account. It works only with https and needs an application created on Google (client id and secret): follow the guide [Login with Google](docs/google-login.md).
+Optional, off by default: users can register and log in with their Google account (the callsign is always asked). It works only with https (or `localhost`) and needs an application created on Google (client id and secret): follow the guide [Login with Google](docs/google-login.md), then add the `google_login` block to the configuration.
 
 #### Sessions and secret keys
 - **Lifetime.** A session lasts `session_hours` hours from the login (default 12, from 1 to 720); then the login is asked again.

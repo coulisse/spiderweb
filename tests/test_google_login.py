@@ -1,0 +1,202 @@
+"""Login and registration with Google, with a fake provider (no network)."""
+import pytest
+
+from tests.test_routes import GOOD_PASSWORD, app, client, login_as, make_user, services, registered  # noqa: F401
+
+GOOGLE = {"enabled": True, "client_id": "id.apps.googleusercontent.com", "client_secret": "secret"}
+
+
+class FakeGoogle:
+    """What Authlib gives: authorize_redirect and authorize_access_token."""
+    def __init__(self, userinfo):
+        self.userinfo = userinfo
+        self.redirected_to = None
+        self.fail = False
+
+    def authorize_redirect(self, redirect_uri):
+        from flask import redirect
+        self.redirected_to = redirect_uri
+        return redirect("https://accounts.google.com/o/oauth2/v2/auth?fake=1")
+
+    def authorize_access_token(self):
+        if self.fail:
+            raise ValueError("bad state")
+        return {"userinfo": self.userinfo}
+
+
+def info(sub="g-1", verified=True, email="mario@example.org"):
+    return {"sub": sub, "email": email, "email_verified": verified, "name": "Mario"}
+
+
+@pytest.fixture
+def google(client, services):
+    services["config"].cfg["google_login"] = dict(GOOGLE)
+    services["config"].cfg["registration_mode"] = "approval"
+    fake = FakeGoogle(info())
+    client.application.extensions["spiderweb"].google_client_factory = lambda: fake
+    return fake
+
+
+def go(client):
+    """Start the login and come back from Google."""
+    client.get("/auth/google/login")
+    return client.get("/auth/google/callback")
+
+
+def test_without_the_configuration_google_does_not_exist(client, services):
+    for url in ("/auth/google/login", "/auth/google/callback", "/auth/google/callsign"):
+        assert client.get(url).status_code == 404
+    assert "Continue with Google" not in client.get("/login", base_url="https://site.example").get_data(as_text=True)
+
+
+def test_disabled_or_incomplete_is_like_absent(client, services):
+    for section in ({"enabled": False, "client_id": "a", "client_secret": "b"}, {"enabled": True, "client_id": "a"}):
+        services["config"].cfg["google_login"] = section
+        assert client.get("/auth/google/login").status_code == 404
+
+
+def test_the_button_needs_https_or_localhost(client, services, google):
+    assert "Continue with Google" in client.get("/login", base_url="https://site.example").get_data(as_text=True)
+    assert "Continue with Google" in client.get("/login", base_url="http://localhost:5000").get_data(as_text=True)
+    assert "Continue with Google" not in client.get("/login", base_url="http://site.example").get_data(as_text=True)
+
+
+def test_return_address_comes_from_the_address_of_the_visitor(client, services, google):
+    client.get("/auth/google/login", base_url="https://www.example.org")
+    assert google.redirected_to == "https://www.example.org/auth/google/callback"
+    client.get("/auth/google/login", base_url="http://localhost:5000")
+    assert google.redirected_to == "http://localhost:5000/auth/google/callback"
+    services["config"].cfg["google_login"]["redirect_uri"] = "https://fixed.example/auth/google/callback"
+    client.get("/auth/google/login")
+    assert google.redirected_to == "https://fixed.example/auth/google/callback"
+
+
+def test_session_cookie_is_lax_only_when_google_is_enabled(client, services):
+    services["config"].cfg.pop("google_login", None)
+    make_user(services, "iu1bow")
+    assert "SameSite=Strict" in login_as(client, "iu1bow", GOOD_PASSWORD).headers["Set-Cookie"]
+    client.get("/logout")
+    services["config"].cfg["google_login"] = dict(GOOGLE)
+    assert "SameSite=Lax" in login_as(client, "iu1bow", GOOD_PASSWORD).headers["Set-Cookie"]
+
+
+def test_first_google_login_asks_the_callsign_and_waits_for_approval(client, services, google):
+    assert go(client).headers["Location"].endswith("/auth/google/callsign")
+    assert registered(services) == []     # nothing is created before the callsign
+    page = client.post("/auth/google/callsign", data={"callsign": "iu1new"})
+    assert page.status_code == 302 and page.headers["Location"].endswith("/login")
+    user = services["user_manager"].get_user_by_username("IU1NEW")
+    assert user.status == "pending" and user.source == "google" and not user.has_password
+    assert user.email == "mario@example.org"
+    assert services["user_manager"].get_user_by_identity("google", "g-1").username == "IU1NEW"
+    # until the approval it cannot log in, neither with Google
+    assert "waiting" in client.get(go(client).headers["Location"], follow_redirects=True).get_data(as_text=True)
+    assert client.get("/account").status_code == 302
+
+
+def test_after_the_approval_google_logs_in(client, services, google):
+    go(client)
+    client.post("/auth/google/callsign", data={"callsign": "IU1NEW"})
+    services["user_manager"].approve_user("IU1NEW")
+    response = go(client)
+    assert response.status_code == 302 and response.headers["Location"].endswith("/index.html")
+    assert "IU1NEW" in client.get("/account").get_data(as_text=True)
+
+
+def test_open_registration_with_google_logs_in_at_once(client, services, google):
+    services["config"].cfg["registration_mode"] = "open"
+    go(client)
+    assert client.post("/auth/google/callsign", data={"callsign": "IU1NEW"}).status_code == 302
+    assert client.get("/account").status_code == 200
+    assert services["user_manager"].get_user_by_username("IU1NEW").email is None   # no need to keep it
+
+
+def test_registration_closed_does_not_create_accounts(client, services, google):
+    services["config"].cfg["registration_mode"] = "off"
+    assert go(client).headers["Location"].endswith("/login")
+    assert registered(services) == []
+    assert client.get("/auth/google/callsign").headers["Location"].endswith("/login")
+
+
+def test_unverified_email_is_refused(client, services, google):
+    google.userinfo = info(verified=False)
+    assert go(client).headers["Location"].endswith("/login")
+    assert client.get("/auth/google/callsign").headers["Location"].endswith("/login")
+    google.userinfo = {"sub": "g-1", "email_verified": True}     # without email
+    assert go(client).headers["Location"].endswith("/login")
+
+
+def test_error_from_google_does_not_log_in(client, services, google):
+    google.fail = True
+    response = go(client)
+    assert response.headers["Location"].endswith("/login") and registered(services) == []
+
+
+def test_invalid_or_taken_callsign_is_refused_after_google(client, services, google):
+    make_user(services, "IU1TKN")
+    go(client)
+    for callsign in ("IU1BOW/P", "hello", "iu1tkn"):
+        assert client.post("/auth/google/callsign", data={"callsign": callsign}).status_code == 200
+    assert registered(services) == ["IU1TKN"]
+
+
+def test_the_email_is_never_used_to_find_an_account(client, services, google):
+    make_user(services, "iu1mario")
+    services["user_manager"].get_user_by_username("iu1mario").email = "mario@example.org"
+    assert go(client).headers["Location"].endswith("/auth/google/callsign")   # a new account, not iu1mario
+
+
+def test_link_and_unlink_from_the_account_page(client, services, google):
+    make_user(services, "iu1bow")
+    login_as(client, "iu1bow", GOOD_PASSWORD)
+    client.post("/auth/google/link")
+    assert client.get("/auth/google/callback").headers["Location"].endswith("/account")
+    assert services["user_manager"].has_identity("iu1bow", "google")
+    client.get("/logout")
+    assert go(client).status_code == 302
+    assert "iu1bow" in client.get("/account").get_data(as_text=True).lower()
+    assert client.post("/auth/google/unlink").status_code == 302
+    assert not services["user_manager"].has_identity("iu1bow", "google")
+
+
+def test_a_google_account_cannot_be_linked_to_two_users(client, services, google):
+    make_user(services, "iu1one")
+    make_user(services, "iu1two")
+    services["user_manager"].link_identity("iu1one", "google", "g-1")
+    login_as(client, "iu1two", GOOD_PASSWORD)
+    client.post("/auth/google/link")
+    client.get("/auth/google/callback")
+    assert not services["user_manager"].has_identity("iu1two", "google")
+
+
+def test_who_has_no_password_cannot_unlink_but_can_set_one(client, services, google):
+    services["config"].cfg["registration_mode"] = "open"
+    go(client)
+    client.post("/auth/google/callsign", data={"callsign": "IU1NEW"})
+    client.post("/auth/google/unlink")
+    assert services["user_manager"].has_identity("IU1NEW", "google")        # still linked
+    client.post("/account/password", data={"password": "short", "confirm_password": "short"})
+    assert not services["user_manager"].get_user_by_username("IU1NEW").has_password
+    client.post("/account/password", data={"password": GOOD_PASSWORD, "confirm_password": GOOD_PASSWORD})
+    assert services["user_manager"].get_user_by_username("IU1NEW").has_password
+    assert client.get("/account").status_code == 200     # the session is still valid
+    client.post("/auth/google/unlink")
+    assert not services["user_manager"].has_identity("IU1NEW", "google")
+    client.get("/logout")
+    assert login_as(client, "IU1NEW", GOOD_PASSWORD).status_code == 302
+
+
+def test_a_password_cannot_be_replaced_with_the_set_password_form(client, services, google):
+    make_user(services, "iu1bow")
+    login_as(client, "iu1bow", GOOD_PASSWORD)
+    client.post("/account/password", data={"password": "another long passphrase 77", "confirm_password": "another long passphrase 77"})
+    client.get("/logout")
+    assert login_as(client, "iu1bow", GOOD_PASSWORD).status_code == 302
+
+
+def test_google_not_reachable_is_told_to_the_user(client, services, google):
+    def unreachable(redirect_uri):
+        raise ConnectionError("no network")
+    google.authorize_redirect = unreachable
+    response = client.get("/auth/google/login")
+    assert response.status_code == 302 and response.headers["Location"].endswith("/login")

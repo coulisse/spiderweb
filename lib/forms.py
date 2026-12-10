@@ -53,3 +53,11 @@ class CallsignForm(FlaskForm):
     callsign = StringField('Callsign', validators=[DataRequired(), Length(max=10)])
     website = StringField('Website')   # hidden trap for robots
     submit = SubmitField('Register')
+
+
+class SetPasswordForm(FlaskForm):
+    """Password of who has registered with Google and has none yet."""
+    password = PasswordField('Password', validators=[DataRequired(), password_strength])
+    confirm_password = PasswordField('Confirm password',
+                                     validators=[DataRequired(), EqualTo('password', message='Passwords must match.')])
+    submit = SubmitField('Set password')

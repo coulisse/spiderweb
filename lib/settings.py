@@ -26,3 +26,9 @@ def google_login_enabled(cfg):
     """The login with Google is optional: it is active only if enabled and with id and secret."""
     section = google_login(cfg)
     return section.get("enabled") is True and bool(section.get("client_id")) and bool(section.get("client_secret"))
+
+
+def google_login_available(cfg, request):
+    """Show the button of Google: enabled, and the visitor uses https (or localhost): Google refuses plain http."""
+    host = (request.host or "").split(":")[0]
+    return google_login_enabled(cfg) and (request.is_secure or host in ("localhost", "127.0.0.1"))

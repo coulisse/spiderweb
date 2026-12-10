@@ -1,9 +1,7 @@
 # Login with Google: creating the application on Google
 
-> **Status.** The login with Google is being developed for v2.6. This guide prepares the Google side:
-> at the end you have a *client id* and a *client secret* to put in the configuration.
-> The names of the settings (`google_login`) and the address of the return page
-> (`/auth/google/callback`) are the ones the application will use.
+> **Status.** Available from v2.6. This guide prepares the Google side: at the end you have a *client id* and a
+> *client secret* to put in the configuration (the `google_login` block, see the end of this page).
 
 Spiderweb uses the standard *OpenID Connect* login: the visitor is sent to Google, proves who they are there,
 and comes back to your site with a signed answer. Spiderweb never sees the Google password.
@@ -135,11 +133,42 @@ the application has no Google routes, shows no button and never connects to Goog
 | `Error 403: access_denied` for some users | The application is still in *Testing* and the user is not in the test users: publish it (step 4). |
 | An account of a company or school cannot log in | The administrator of that Google Workspace blocks external applications: nothing to do on your side. |
 
+## In the configuration
+
+In the administration page (or in `local/cfg/config.json`), at the top level:
+
+```json
+"google_login": {
+  "enabled": true,
+  "client_id": "...apps.googleusercontent.com",
+  "client_secret": "..."
+}
+```
+
+The secret is a password: it is hidden in the administration page, do not publish it. The change needs no restart.
+The same client can be used by several sites (`localhost`, `www`, `test`): each one has its own configuration and users.
+
+## How it works for the users
+
+- **Button.** *Continue with Google* appears in the login and registration pages, only when the site is used with https
+  (or on `localhost`), because Google refuses plain http. Who uses the site with http can still register with a password.
+- **First time.** After Google, the user enters the **callsign** (compulsory, it is the username). Then the account follows
+  `registration_mode`: with `approval` an administrator approves it, with `open` it works at once. If the registration is `off`,
+  new accounts are not created.
+- **Later.** The user logs in with the same Google account, whatever its name or email become.
+- **Account page.** Who has a password can link or unlink a Google account; who registered with Google can also set a password
+  (needed to unlink Google, otherwise there would be no way to log in).
+- **SameSite.** When the login with Google is enabled, the session cookie is `SameSite=Lax` instead of `Strict`: Google sends the
+  visitor back with a navigation from another site, and a Strict cookie would not arrive. It is still not sent with forms or requests
+  of other sites.
+- **Security.** The request uses `state`, `nonce` and PKCE (S256). Only an email that Google has verified is accepted.
+
 ## What the site keeps
 
-For each user who logs in with Google: the Google **user id** (it links the Google account to the account of the site),
-the **email address** and whether Google says it is verified. The callsign is asked by the site. The privacy page of the site
-will be updated with this. The accounts are linked only by the Google user id, never by the email address.
+For each user who logs in with Google: the Google **user id** (it links the Google account to the account of the site).
+The **email address** of the Google account is kept only while the registration waits for the approval, to let the administrator
+contact the user, and it is deleted when the request is answered. The accounts are linked only by the Google user id, never
+by the email address, so nobody can take an account by registering with the same email.
 
 ## Sources
 

@@ -5,6 +5,7 @@ description = "WEB DX Cluster for ham radio, based on DXSpider"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "authlib>=1.9.11",
     "bjoern>=3.2.2",
     "feedparser>=6.0.14",
     "Flask>=3.1.3",
