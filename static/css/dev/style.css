@@ -247,8 +247,18 @@ span.search-callsign {
 	border-radius: 0.75rem;
 }
 
+/* search box on the left, the button of the panel on the right */
+.filters-top {
+	display: flex;
+	flex: 1 1 100%;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+
 .filters-search {
-	flex: 1 1 280px;
+	flex: 1 1 auto;
+	max-width: 520px;
 	min-width: 0;
 }
 
