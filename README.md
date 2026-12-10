@@ -343,11 +343,14 @@ Read the [Docker usage guide](docs/docker.md).
 
 ### Filters
 
+The toolbar above the spots has the **DX Call(s)** box and one button for each **Band** and **Mode**: touch a button to show only that band or mode, touch more of them to add, and touch the last one again to go back to all. The filters in use are listed below as small buttons: touch one to remove it, or *Clear all*. There is no *Search* button: the list changes as soon as a filter changes.
+**More filters** opens the other filters: a side panel on large screens, a sheet from the bottom on phones.
+
 - **DX Call(s)** accepts wildcards: `*` stands for any characters and `?` for one character, for example `OE5*` or `K1?`. The same works in the *callsign* search box of the menu bar.
 - **Comment** filters on the text of the comment: *contains* `CQ JA` shows the spots with both words, `PSK|CW` the spots with one of the two; *does not contain* `POTA QRP` hides the spots with one of the words. It is not related to the Mode filter.
 - **Only announced DX operations** shows only the spots of the stations announced on [NG3K](https://www.ng3k.com/misc/adxo.html).
 - The click on the mode of a spot (FT8, CW...) sets the **Mode** filter. *CW* and *PHONE* do not include the digital segments of the bands.
-- The settings of the filters are kept in a cookie; the *Reset* button deletes it.
+- The settings of the filters are kept in a cookie; *Clear all* and the *Reset* button of the panel delete it.
 
 ### Mobile
 This application is designed for desktop and mobile phone. It is a [PWA](https://en.wikipedia.org/wiki/Progressive_web_app), so it could be installed and used like an app on mobile.

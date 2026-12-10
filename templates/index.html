@@ -18,192 +18,138 @@
 <p class="lead text-light">Spots list</p>
 {% endblock %}
 {% block filters %}
-<div class="row mx-auto justify-content-between align-middle">
-	<div class="mx-auto">
-		<button class="btn btn-primary btn-sm" type="button" data-toggle="collapse" aria-expanded="false"
-			aria-label="filter" data-bs-toggle="collapse" data-bs-target="#collapseFilters">
-			<span class="bi-funnel-fill" role="button" aria-label="funnel-fill"></span>
-		</button>
-	</div>
-</div>
-<div class="row  mx-auto">
-	<!--Sidebar content-->
-	<div class="col-md-auto ml-2 collapse rounded-sm shadow mb-5 bg-body" id="collapseFilters">
-		<form method="POST" id="form-filters" enctype="application/x-www-form-urlencoded">
-			<input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-			<strong>DX Call(s)</strong>
-			<select  id="dxcalls" data-placeholder="Callsign, wildcards * and ?" autocomplete="off" multiple>
+{% set cq_zones = [
+	'northwestern zone of NA', 'northeastern zone of NA', 'western zone of NA', 'central zone of NA',
+	'eastern zone of NA', 'southern zone of NA', 'central american zone', 'west indies zone',
+	'northern zone of SA', 'western zone of SA', 'central zone of SA', 'southwest zone of SA',
+	'southeast zone of SA', 'western zone of EU', 'central EU zone', 'eastern zone of EU',
+	'western zone of siberia', 'central siberian zone', 'eastern siberian zone', 'balkan zone',
+	'southwestern zone of AS', 'southern zone of AS', 'central zone of AS', 'eastern zone of AS',
+	'japanese zone', 'southeastern zone of AS', 'philippine zone', 'indonesian zone',
+	'western zone of australia', 'eastern zone of australia', 'central pacific zone', 'new zealand zone',
+	'northwestern zone of AF', 'northeastern zone of AF', 'central zone of AF', 'equatorial zone of AF',
+	'eastern zone of AF', 'south AF zone', 'madagascar zone', 'north atlantic zone'] %}
+<form method="POST" id="form-filters" enctype="application/x-www-form-urlencoded" class="filters">
+	<input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+	<!-- the selects are the real filters (their ids are used by table.js); the chips are a view of them -->
+	<select id="band" class="visually-hidden" tabindex="-1" aria-hidden="true" multiple>
+		{% for dict_item in bands['bands']|reverse %}
+		<option selected value="{{dict_item['id']}}">{{dict_item["id"]}}</option>
+		{% endfor %}
+	</select>
+	<select id="mode" class="visually-hidden" tabindex="-1" aria-hidden="true" multiple>
+		<option selected value="cw">CW</option>
+		<option selected value="phone">PHONE</option>
+		<option selected value="digi">DIGI</option>
+		<option selected value="digi-ft8">FT8</option>
+		<option selected value="digi-ft4">FT4</option>
+	</select>
+
+	<div class="filters-bar shadow-sm">
+		<div class="filters-search">
+			<label class="filters-label" for="dxcalls">DX call</label>
+			<select id="dxcalls" data-placeholder="Callsign, wildcards * and ?" autocomplete="off" multiple>
 				{% for item in dx_calls %}
 				<option>{{item}}</option>
 				{% endfor %}
 			</select>
-			<p></p>			
-			<strong>Band</strong>
-			<select class="form-select overflow-hidden" id="band" size="14" multiple>
-				{% for dict_item in bands['bands']|reverse %}
-				<option selected value="{{dict_item['id']}}">{{dict_item["id"]}}</option>
-				{% endfor %}
-			</select>
-			<p></p>
-			<div class="row">
-				<strong>Mode</strong>
-			</div>
-			<select class="form-select overflow-hidden" id="mode" size="5" multiple>
-				<option selected value="cw">CW</option>
-				<option selected value="phone">PHONE</option>
-				<option selected value="digi">DIGI</option>
-				<option selected value="digi-ft8">FT8</option>
-				<option selected value="digi-ft4">FT4</option>
-			</select>
-			<div class="excl-container">
-				<input type="checkbox" id="exclft8"/><label for="exclft8"> Excl FT8</label>
-				<input type="checkbox" id="exclft4"/><label for="exclft4"> Excl FT4</label>
-			</div>
-			<p></p>
-			<strong>Comment</strong>
-			<input type="text" class="form-control form-control-sm" id="comm_inc" maxlength="150" autocomplete="off"
-				placeholder="contains: CQ JA, PSK|CW" title="Words separated by space: all must be in the comment. A|B: one of the two">
-			<input type="text" class="form-control form-control-sm mt-1" id="comm_exc" maxlength="150" autocomplete="off"
-				placeholder="does not contain: POTA QRP" title="Spots with one of these words in the comment are hidden">
-			<div class="excl-container">
-				<input type="checkbox" id="adxo"/><label for="adxo"> Only announced DX operations</label>
-			</div>			
-			<p></p>
-			<div class="row">
-				<div class="col">
-					<strong>De</strong>
-					<select class="form-select overflow-hidden" id="de_re" size="7" multiple>
-						{% for dict_item in continents['continents'] %}
-						<option selected value="{{dict_item['id']}}">{{dict_item["id"]}}</option>
-						{% endfor %}
-
-					</select>
-				</div>
-				<div class="col">
-					<strong>Dx</strong>
-					<select class="form-select overflow-hidden" id="dx_re" size="7" multiple>
-						{% for dict_item in continents['continents'] %}
-						<option selected value="{{dict_item['id']}}">{{dict_item["id"]}}</option>
-						{% endfor %}
-					</select>
-				</div>
-			</div>
-			<p></p>
-			<!-- cq filter -->
-			<div class="row">
-				<strong>CQ De zone</strong>
-				<div class="col">
-					<select class="form-select" aria-label="cqde" aria-decribedby="cqde" id="cqdeInput">
-						<option value="" selected>All</option>
-						<option value="1">1 - northwestern zone of NA</option>
-						<option value="2">2 - northeastern zone of NA</option>
-						<option value="3">3 - western zone of NA</option>
-						<option value="4">4 - central zone of NA</option>
-						<option value="5">5 - eastern zone of NA</option>
-						<option value="6">6 - southern zone of NA</option>
-						<option value="7">7 - central american zone</option>
-						<option value="8">8 - west indies zone</option>
-						<option value="9">9 - northern zone of SA</option>
-						<option value="10">10 - western zone of SA</option>
-						<option value="11">11 - central zone of SA</option>
-						<option value="12">12 - southwest zone of SA</option>
-						<option value="13">13 - southeast zone of SA</option>
-						<option value="14">14 - western zone of EU</option>
-						<option value="15">15 - central EU zone</option>
-						<option value="16">16 - eastern zone of EU</option>
-						<option value="17">17 - western zone of siberia</option>
-						<option value="18">18 - central siberian zone</option>
-						<option value="19">19 - eastern siberian zone</option>
-						<option value="20">20 - balkan zone</option>
-						<option value="21">21 - southwestern zone of AS</option>
-						<option value="22">22 - southern zone of AS</option>
-						<option value="23">23 - central zone of AS</option>
-						<option value="24">24 - eastern zone of AS</option>
-						<option value="25">25 - japanese zone</option>
-						<option value="26">26 - southeastern zone of AS</option>
-						<option value="27">27 - philippine zone</option>
-						<option value="28">28 - indonesian zone</option>
-						<option value="29">29 - western zone of australia</option>
-						<option value="30">30 - eastern zone of australia</option>
-						<option value="31">31 - central pacific zone</option>
-						<option value="32">32 - new zealand zone</option>
-						<option value="33">33 - northwestern zone of AF</option>
-						<option value="34">34 - northeastern zone of AF</option>
-						<option value="35">35 - central zone of AF</option>
-						<option value="36">36 - equatorial zone of AF</option>
-						<option value="37">37 - eastern zone of AF</option>
-						<option value="38">38 - south AF zone</option>
-						<option value="39">39 - madagascar zone</option>
-						<option value="40">40 - north atlantic zone</option>
-					</select>
-				</div>
-			</div>
-			<p></p>
-			<div class="row">
-				<strong>CQ Dx zone</strong>
-				<div class="col">
-					<select class="form-select" aria-label="cqdx" aria-decribedby="cqdx" id="cqdxInput">
-						<option value="" selected>All</option>
-						<option value="1">1 - northwestern zone of NA</option>
-						<option value="2">2 - northeastern zone of NA</option>
-						<option value="3">3 - western zone of NA</option>
-						<option value="4">4 - central zone of NA</option>
-						<option value="5">5 - eastern zone of NA</option>
-						<option value="6">6 - southern zone of NA</option>
-						<option value="7">7 - central american zone</option>
-						<option value="8">8 - west indies zone</option>
-						<option value="9">9 - northern zone of SA</option>
-						<option value="10">10 - western zone of SA</option>
-						<option value="11">11 - central zone of SA</option>
-						<option value="12">12 - southwest zone of SA</option>
-						<option value="13">13 - southeast zone of SA</option>
-						<option value="14">14 - western zone of EU</option>
-						<option value="15">15 - central EU zone</option>
-						<option value="16">16 - eastern zone of EU</option>
-						<option value="17">17 - western zone of siberia</option>
-						<option value="18">18 - central siberian zone</option>
-						<option value="19">19 - eastern siberian zone</option>
-						<option value="20">20 - balkan zone</option>
-						<option value="21">21 - southwestern zone of AS</option>
-						<option value="22">22 - southern zone of AS</option>
-						<option value="23">23 - central zone of AS</option>
-						<option value="24">24 - eastern zone of AS</option>
-						<option value="25">25 - japanese zone</option>
-						<option value="26">26 - southeastern zone of AS</option>
-						<option value="27">27 - philippine zone</option>
-						<option value="28">28 - indonesian zone</option>
-						<option value="29">29 - western zone of australia</option>
-						<option value="30">30 - eastern zone of australia</option>
-						<option value="31">31 - central pacific zone</option>
-						<option value="32">32 - new zealand zone</option>
-						<option value="33">33 - northwestern zone of AF</option>
-						<option value="34">34 - northeastern zone of AF</option>
-						<option value="35">35 - central zone of AF</option>
-						<option value="36">36 - equatorial zone of AF</option>
-						<option value="37">37 - eastern zone of AF</option>
-						<option value="38">38 - south AF zone</option>
-						<option value="39">39 - madagascar zone</option>
-						<option value="40">40 - north atlantic zone</option>
-					</select>
-				</div>
-			</div>
-			<p></p>
-			<div class="mx-auto">
-				<button type="submit" class="btn btn-primary btn-block w-100" aria-pressed="true" data-toggle="collapse"
-					data-target="#collapseFilters" aria-expanded="false" aria-controls="collapseFilters"
-					aria-label="filter">Search</button>
-					<p></p>
-					<button type="Reset" class="btn btn-primary btn-block w-100" aria-pressed="true" data-toggle="collapse"
-					data-target="#collapseFilters" aria-expanded="false" aria-controls="collapseFilters"
-					aria-label="reset_filter">Reset</button>					
-			</div>
-			<div class="mx-auto">
-
-			</div>			
-		</form>
+		</div>
+		<button class="btn btn-primary filters-more" type="button" data-bs-toggle="offcanvas"
+			data-bs-target="#filtersPanel" aria-controls="filtersPanel" aria-label="More filters">
+			<i class="bi-sliders" aria-hidden="true"></i>
+			<span class="d-none d-sm-inline">More filters</span>
+			<span class="badge text-bg-light filters-count d-none" id="filters-count">0</span>
+		</button>
+		<div class="filters-group">
+			<span class="filters-label" id="band-label">Band</span>
+			<div class="chips" id="band-chips" role="group" aria-labelledby="band-label" data-for="band"></div>
+		</div>
+		<div class="filters-group">
+			<span class="filters-label" id="mode-label">Mode</span>
+			<div class="chips" id="mode-chips" role="group" aria-labelledby="mode-label" data-for="mode"></div>
+		</div>
+		<div class="filters-active d-none" id="filters-active" aria-live="polite">
+			<div class="chips" id="active-chips"></div>
+			<button type="button" class="btn btn-link btn-sm filters-clear" id="filters-clear">Clear all</button>
+		</div>
 	</div>
 
-	{% endblock filters %}
+	<div class="offcanvas offcanvas-end filters-panel" tabindex="-1" id="filtersPanel" aria-labelledby="filtersPanelTitle">
+		<div class="offcanvas-header">
+			<span class="filters-handle" aria-hidden="true"></span>
+			<h2 class="offcanvas-title h5" id="filtersPanelTitle">More filters</h2>
+			<button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+		</div>
+		<div class="offcanvas-body">
+			<section class="filters-section">
+				<h3 class="filters-label">Comment</h3>
+				<input type="text" class="form-control" id="comm_inc" maxlength="150" autocomplete="off"
+					placeholder="contains: CQ JA, PSK|CW" aria-label="Comment contains"
+					title="Words separated by space: all must be in the comment. A|B: one of the two">
+				<input type="text" class="form-control mt-2" id="comm_exc" maxlength="150" autocomplete="off"
+					placeholder="does not contain: POTA QRP" aria-label="Comment does not contain"
+					title="Spots with one of these words in the comment are hidden">
+			</section>
+			<section class="filters-section">
+				<h3 class="filters-label">Options</h3>
+				<div class="form-check form-switch">
+					<input class="form-check-input" type="checkbox" role="switch" id="exclft8">
+					<label class="form-check-label" for="exclft8">Hide FT8</label>
+				</div>
+				<div class="form-check form-switch">
+					<input class="form-check-input" type="checkbox" role="switch" id="exclft4">
+					<label class="form-check-label" for="exclft4">Hide FT4</label>
+				</div>
+				<div class="form-check form-switch">
+					<input class="form-check-input" type="checkbox" role="switch" id="adxo">
+					<label class="form-check-label" for="adxo">Only announced DX operations</label>
+				</div>
+			</section>
+			<section class="filters-section">
+				<h3 class="filters-label" id="de_re-label">Spotter continent (De)</h3>
+				<select id="de_re" class="visually-hidden" tabindex="-1" aria-hidden="true" multiple>
+					{% for dict_item in continents['continents'] %}
+					<option selected value="{{dict_item['id']}}">{{dict_item["id"]}}</option>
+					{% endfor %}
+				</select>
+				<div class="chips chips-wrap" role="group" aria-labelledby="de_re-label" data-for="de_re"></div>
+			</section>
+			<section class="filters-section">
+				<h3 class="filters-label" id="dx_re-label">Spotted continent (Dx)</h3>
+				<select id="dx_re" class="visually-hidden" tabindex="-1" aria-hidden="true" multiple>
+					{% for dict_item in continents['continents'] %}
+					<option selected value="{{dict_item['id']}}">{{dict_item["id"]}}</option>
+					{% endfor %}
+				</select>
+				<div class="chips chips-wrap" role="group" aria-labelledby="dx_re-label" data-for="dx_re"></div>
+			</section>
+			<section class="filters-section">
+				<label class="filters-label" for="cqdeInput">CQ De zone</label>
+				<select class="form-select" id="cqdeInput">
+					<option value="" selected>All</option>
+					{% for zone in cq_zones %}
+					<option value="{{ loop.index }}">{{ loop.index }} - {{ zone }}</option>
+					{% endfor %}
+				</select>
+			</section>
+			<section class="filters-section">
+				<label class="filters-label" for="cqdxInput">CQ Dx zone</label>
+				<select class="form-select" id="cqdxInput">
+					<option value="" selected>All</option>
+					{% for zone in cq_zones %}
+					<option value="{{ loop.index }}">{{ loop.index }} - {{ zone }}</option>
+					{% endfor %}
+				</select>
+			</section>
+		</div>
+		<div class="offcanvas-footer filters-footer">
+			<button type="reset" class="btn btn-outline-secondary" id="filters-reset">Reset</button>
+			<button type="button" class="btn btn-primary" data-bs-dismiss="offcanvas">Done</button>
+		</div>
+	</div>
+</form>
+<div class="row mx-auto">
+{% endblock filters %}
 	<!-- table -->
 	{% block contents %}
 	<div class="col">

@@ -22,24 +22,9 @@
 
 
 @media screen and (max-width: 768px) {
-	#collapseFilters.collapsing {
-		position: absolute !important;
-		z-index: 20;
-	}
-
-	#collapseFilters.collapse.show {
-		display: block;
-		position: absolute;
-		z-index: 20;
-	}
-
 	.navbar-collapse {
 		max-height: none !important;
 	}
-}
-
-#form-filters {
-	max-width: 360px;
 }
 
 .img-flag {
@@ -83,17 +68,8 @@ span.search-callsign {
 	margin-bottom: 0.5rem;
 }
 
-#collapseFilters {
-	margin-top: 10px;
-	background-color: #DDE2E6;
-}
-
 #spotsTable {
 	margin-top: 10px;
-}
-
-#band {
-	margin-top: 5px;
 }
 
 /* Chart & stats */
@@ -255,4 +231,218 @@ span.search-callsign {
 .hp-field {
 	position: absolute;
 	left: -5000px;
+}
+
+
+/* Filters: a toolbar with chips, and a panel with the other filters
+   (side panel on large screens, sheet from the bottom on phones) */
+.filters-bar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: flex-end;
+	gap: 0.75rem 1.25rem;
+	margin: 10px 0.5rem;
+	padding: 0.75rem 1rem;
+	background: #fff;
+	border-radius: 0.75rem;
+}
+
+.filters-search {
+	flex: 1 1 280px;
+	min-width: 0;
+}
+
+.filters-search .ts-control {
+	min-height: 44px;
+	border-radius: 8px;
+}
+
+.filters-label {
+	display: block;
+	margin: 0 0 0.25rem;
+	font-size: 0.75rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	color: #6c757d;
+}
+
+.filters-more {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-height: 44px;
+	border-radius: 8px;
+}
+
+.filters-count {
+	min-width: 1.4rem;
+}
+
+.filters-group {
+	flex: 0 1 auto;
+	min-width: 0;
+	max-width: 100%;
+}
+
+.chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+}
+
+.chip {
+	min-width: 44px;
+	min-height: 36px;
+	padding: 0 0.75rem;
+	border: 1px solid #ced4da;
+	border-radius: 8px;
+	background: #fff;
+	color: #212529;
+	font-size: 0.9rem;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+	transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.chip:hover {
+	background: #eaf1fb;
+	border-color: #15539e;
+}
+
+.chip[aria-pressed="true"],
+.chip-active {
+	background: #15539e;
+	border-color: #15539e;
+	color: #fff;
+}
+
+.chip:focus-visible,
+.filters-more:focus-visible {
+	outline: 2px solid #0d6efd;
+	outline-offset: 2px;
+}
+
+.chip-removable {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	min-height: 32px;
+	padding: 0 0.5rem 0 0.75rem;
+	font-size: 0.8rem;
+}
+
+.filters-active {
+	display: flex;
+	flex: 1 1 100%;
+	align-items: center;
+	gap: 0.5rem;
+	padding-top: 0.6rem;
+	border-top: 1px solid #e3e6ea;
+}
+
+.filters-active .chips {
+	flex: 1 1 auto;
+}
+
+.filters-clear {
+	flex: none;
+	white-space: nowrap;
+}
+
+.filters-panel .filters-section {
+	margin-bottom: 1.25rem;
+}
+
+.filters-panel .form-check {
+	min-height: 44px;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.filters-footer {
+	display: flex;
+	gap: 0.75rem;
+	padding: 0.75rem 1rem;
+	border-top: 1px solid #dee2e6;
+}
+
+.filters-footer .btn {
+	flex: 1 1 0;
+	min-height: 44px;
+}
+
+.filters-handle {
+	display: none;
+}
+
+@media screen and (max-width: 767.98px) {
+	.filters-bar {
+		margin: 8px 0;
+		border-radius: 0;
+	}
+
+	.filters-group {
+		flex: 1 1 100%;
+	}
+
+	/* the chips of the toolbar scroll sideways, one row each */
+	.filters-bar .chips:not(.chips-wrap) {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		padding-bottom: 0.25rem;
+		scrollbar-width: none;
+	}
+
+	.filters-active .chips {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+
+	.chip {
+		min-height: 44px;
+	}
+
+	.chip-removable {
+		min-height: 40px;
+	}
+
+	/* Bootstrap defines .offcanvas.offcanvas-end after this file: more classes to win */
+	.filters-panel.offcanvas.offcanvas-end {
+		top: auto;
+		right: 0;
+		bottom: 0;
+		left: 0;
+		width: 100%;
+		max-width: none;
+		height: auto;
+		max-height: 85vh;
+		border-left: 0;
+		border-radius: 16px 16px 0 0;
+	}
+
+	/* closed, and while it closes, it is below the screen */
+	.filters-panel.offcanvas.offcanvas-end:not(.show),
+	.filters-panel.offcanvas.offcanvas-end.hiding {
+		transform: translateY(100%);
+	}
+
+	.filters-handle {
+		display: block;
+		position: absolute;
+		top: 8px;
+		left: 50%;
+		width: 40px;
+		height: 4px;
+		margin-left: -20px;
+		border-radius: 2px;
+		background: #ced4da;
+	}
+
+	.filters-panel .offcanvas-header {
+		padding-top: 1.25rem;
+	}
 }

@@ -375,6 +375,160 @@ function delete_filters() {
 }
 
 /**
+ * The filters of the toolbar and of the panel are chips: buttons that show and change the
+ * options of the (hidden) selects. When nothing is chosen in a group, every value is shown
+ */
+const CHIP_SELECTS = ['band', 'mode', 'de_re', 'dx_re'];
+const FILTER_NAMES = { band: 'Band', mode: 'Mode', de_re: 'De', dx_re: 'Dx', cqdeInput: 'CQ De', cqdxInput: 'CQ Dx' };
+
+function every_selected(select) {
+	return [].every.call(select.options, option => option.selected);
+}
+
+function select_all(select) {
+	[].forEach.call(select.options, option => { option.selected = true; });
+}
+
+/**
+ * Create the chips, one for every option of the select they belong to
+ */
+function build_chips() {
+	CHIP_SELECTS.forEach(id => {
+		const select = document.getElementById(id);
+		if (![].some.call(select.options, option => option.selected)) {
+			select_all(select); //an old cookie with nothing selected
+		}
+	});
+	document.querySelectorAll('.chips[data-for]').forEach(box => {
+		const select = document.getElementById(box.dataset.for);
+		[].forEach.call(select.options, option => {
+			const chip = document.createElement('button');
+			chip.type = 'button';
+			chip.className = 'chip';
+			chip.dataset.value = option.value;
+			chip.textContent = option.textContent;
+			chip.setAttribute('aria-pressed', 'false');
+			box.appendChild(chip);
+		});
+		box.addEventListener('click', event => {
+			const chip = event.target.closest('.chip');
+			if (chip) {
+				toggle_chip(select, chip.dataset.value);
+			}
+		});
+	});
+}
+
+/**
+ * A click on a chip: from "all" selects only that value, then adds or removes values.
+ * Removing the last one goes back to "all"
+ */
+function toggle_chip(select, value) {
+	const all = every_selected(select);
+	[].forEach.call(select.options, option => {
+		if (all) {
+			option.selected = option.value === value;
+		} else if (option.value === value) {
+			option.selected = !option.selected;
+		}
+	});
+	if (![].some.call(select.options, option => option.selected)) {
+		select_all(select);
+	}
+	filters_changed();
+}
+
+function sync_chips() {
+	document.querySelectorAll('.chips[data-for]').forEach(box => {
+		const select = document.getElementById(box.dataset.for);
+		const all = every_selected(select);
+		[].forEach.call(box.children, chip => {
+			const option = [].find.call(select.options, o => o.value === chip.dataset.value);
+			chip.setAttribute('aria-pressed', !all && option.selected);
+		});
+	});
+}
+
+/**
+ * The filters that are not "show everything": a label and how to remove each of them
+ */
+function active_filters() {
+	const list = [];
+	CHIP_SELECTS.forEach(id => {
+		const select = document.getElementById(id);
+		if (!every_selected(select)) {
+			[].filter.call(select.options, option => option.selected).forEach(option => {
+				list.push({
+					id, panel: id.endsWith('_re'), label: FILTER_NAMES[id] + ' ' + option.textContent,
+					remove: () => toggle_chip(select, option.value)
+				});
+			});
+		}
+	});
+	[['exclft8', 'Hide FT8'], ['exclft4', 'Hide FT4'], ['adxo', 'Announced DX']].forEach(([id, label]) => {
+		const box = document.getElementById(id);
+		if (box.checked) {
+			list.push({ id, panel: true, label, remove: () => { box.checked = false; filters_changed(); } });
+		}
+	});
+	[['comm_inc', 'Comment: '], ['comm_exc', 'Not: ']].forEach(([id, prefix]) => {
+		const input = document.getElementById(id);
+		const text = input.value.trim();
+		if (text !== '') {
+			const shown = text.length > 24 ? text.slice(0, 24) + '…' : text;
+			list.push({ id, panel: true, label: prefix + shown, remove: () => { input.value = ''; filters_changed(); } });
+		}
+	});
+	['cqdeInput', 'cqdxInput'].forEach(id => {
+		const select = document.getElementById(id);
+		if (select.value !== '') {
+			list.push({
+				id, panel: true, label: FILTER_NAMES[id] + ' ' + select.value,
+				remove: () => { select.value = ''; filters_changed(); }
+			});
+		}
+	});
+	return list;
+}
+
+/**
+ * Show the active filters under the toolbar, and how many of them are in the panel
+ */
+function render_active() {
+	const list = active_filters();
+	const box = document.getElementById('active-chips');
+	box.replaceChildren();
+	list.forEach(item => {
+		const chip = document.createElement('button');
+		chip.type = 'button';
+		chip.className = 'chip chip-active chip-removable';
+		chip.title = 'Remove ' + item.label;
+		chip.append(item.label + ' ');
+		const icon = document.createElement('i');
+		icon.className = 'bi-x-lg';
+		icon.setAttribute('aria-hidden', 'true');
+		chip.appendChild(icon);
+		chip.addEventListener('click', item.remove);
+		box.appendChild(chip);
+	});
+	document.getElementById('filters-active').classList.toggle('d-none', list.length === 0);
+	const in_panel = list.filter(item => item.panel).length;
+	const count = document.getElementById('filters-count');
+	count.textContent = in_panel;
+	count.classList.toggle('d-none', in_panel === 0);
+}
+
+/**
+ * A filter has been changed: update the view, remember the settings and look for the spots
+ */
+function filters_changed() {
+	sync_chips();
+	render_active();
+	save_filters();
+	refresh_timer();
+}
+
+/**
  * Reception mode to tune a WebSDR: cw, or sideband (below 10 MHz lower, above upper)
  */
 function websdr_mode(line) {
@@ -404,8 +558,7 @@ function filter_by_mode(mode) {
 	[].forEach.call(select.options, option => {
 		option.selected = only_this || option.value === wanted;
 	});
-	save_filters();
-	refresh_timer();
+	filters_changed();
 }
 
 /**

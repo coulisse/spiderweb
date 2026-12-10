@@ -8,8 +8,26 @@
 var my_adxo_events = JSON.parse(my_adxo_events_json.replaceAll('\t', ''));
 //var my_adxo_events = JSON.parse(my_adxo_events_json)
 restore_filters(); //before the first fetch, so the table is filtered from the start
-document.getElementById('form-filters').addEventListener('change', save_filters);
-document.getElementById('form-filters').addEventListener('reset', () => setTimeout(delete_filters, 0));
+build_chips();
+sync_chips();
+render_active();
+const form_filters = document.getElementById('form-filters');
+form_filters.addEventListener('change', filters_changed);
+//the text filters are applied while typing, after a short pause
+let text_timer = null;
+form_filters.addEventListener('input', (event) => {
+	if (event.target.type === 'text' && event.target.id.startsWith('comm_')) {
+		clearTimeout(text_timer);
+		text_timer = setTimeout(filters_changed, 500);
+	}
+});
+form_filters.addEventListener('reset', () => setTimeout(() => {
+	delete_filters();
+	sync_chips();
+	render_active();
+	refresh_timer();
+}, 0));
+document.getElementById('filters-clear').addEventListener('click', () => form_filters.reset());
 refresh_timer(); //run first data fetch
 show_sound_state();
 //browsers play audio only after a user action: the first click unlocks it

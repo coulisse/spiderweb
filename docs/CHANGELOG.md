@@ -8,6 +8,7 @@ Release: v2.6
 
 - security: spot queries use bound parameters, preventing SQL injection
 - security: after login, redirect only to pages of the site
+- new look of the filters of the spot list, usable on phones too: bands and modes are buttons in a toolbar, the active filters are shown and can be removed with a touch, the other filters are in a panel (a sheet from the bottom on phones), and the list is updated at every change, without the *Search* button
 - the filters of the spot list are saved in a technical cookie. Issue: [#83](https://github.com/coulisse/spiderweb/issues/83)
 - custom DXSpider prompts are accepted when reading the connected users. Issue: [#78](https://github.com/coulisse/spiderweb/issues/78)
 - fixed flags of Cabo Verde, Dem. Rep. of the Congo and North Macedonia **MANY THANKS** [@DocViper666](https://github.com/DocViper666)
