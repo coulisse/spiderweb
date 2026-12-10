@@ -247,18 +247,8 @@ span.search-callsign {
 	border-radius: 0.75rem;
 }
 
-/* search box on the left, the button of the panel on the right */
-.filters-top {
-	display: flex;
-	flex: 1 1 100%;
-	align-items: flex-end;
-	justify-content: space-between;
-	gap: 0.75rem;
-}
-
 .filters-search {
-	flex: 1 1 auto;
-	max-width: 520px;
+	flex: 1 1 220px;
 	min-width: 0;
 }
 
@@ -277,7 +267,9 @@ span.search-callsign {
 	color: #6c757d;
 }
 
+/* the button of the panel stays at the right end of the toolbar */
 .filters-more {
+	margin-left: auto;
 	display: inline-flex;
 	align-items: center;
 	gap: 0.4rem;
@@ -398,18 +390,19 @@ span.search-callsign {
 		flex: 1 1 100%;
 	}
 
-	/* the chips of the toolbar scroll sideways, one row each */
-	.filters-bar .chips:not(.chips-wrap) {
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		padding-bottom: 0.25rem;
-		scrollbar-width: none;
+	/* on phones the search box and the button of the panel share the first row */
+	.filters-search {
+		order: 0;
+		flex: 1 1 0;
 	}
 
-	.filters-active .chips {
-		flex-wrap: nowrap;
-		overflow-x: auto;
-		scrollbar-width: none;
+	.filters-more {
+		order: 1;
+	}
+
+	.filters-group,
+	.filters-active {
+		order: 2;
 	}
 
 	.chip {
