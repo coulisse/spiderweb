@@ -7,6 +7,9 @@ Release: v2.6
 - existing installations keep their own `local/cfg` files: to get the country fixes, copy `cfg/country.json` over `local/cfg/country.json`
 
 - security: spot queries use bound parameters, preventing SQL injection
+- security: the queries of the charts too use bound parameters; the values of `bands.json` and `continents.json` are never written in the SQL, and they must be numbers where numbers are expected
+- the download of the country file (cty) has a time limit, and a failed download no longer replaces the good file
+- a `websdr_url` that is not a text is reported in the administration page instead of causing an error
 - security: after login, redirect only to pages of the site
 - new look of the filters of the spot list, usable on phones too: bands and modes are buttons in a toolbar, the active filters are shown and can be removed with a touch, the other filters are in a panel (a sheet from the bottom on phones), and the list is updated at every change, without the *Search* button
 - the filters of the spot list are saved in a technical cookie. Issue: [#83](https://github.com/coulisse/spiderweb/issues/83)

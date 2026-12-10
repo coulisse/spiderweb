@@ -96,90 +96,129 @@ def query_build_callsign(logger, callsign):
     return query_string, (pattern, pattern)
 
 
+# Each filter below returns (sql, params) to add to the query, or None if its values are not valid.
+
+def _dxcalls_filter(logger, parameters):
+    dxcalls = parameters.get("dxcalls") or []
+    if not dxcalls:
+        return "", []
+    if not isinstance(dxcalls, list) or not all(map(_is_callsign, dxcalls)):
+        logger.warning("invalid dx callsign list")
+        return None
+    condition, values = _callsign_condition("spotcall", dxcalls)
+    return " AND " + condition, values
+
+
+def _adxo_filter(parameters, adxo_calls):
+    """Only the stations of the announced DX operations (issue #61)."""
+    if not parameters.get("adxo"):
+        return "", []
+    calls = [c for c in adxo_calls if _is_callsign(c) and not _has_wildcard(c)]
+    if not calls:
+        return " AND 1 = 0", []
+    return " AND spotcall IN (" + ",".join("?" * len(calls)) + ")", calls
+
+
+def _any_of(conditions):
+    return " AND ((" + ") OR (".join(conditions) + "))" if conditions else ""
+
+
+def _bands_filter(parameters, band_frequencies):
+    """Bands: decoding frequencies with json file."""
+    return _any_of([
+        _between(find_id_json(band_frequencies["bands"], item))
+        for item in parameters.get("band") or []
+    ]), []
+
+
+def _modes_filter(parameters, modes_frequencies):
+    return _any_of([
+        _between(freq)
+        for item in parameters.get("mode") or []
+        for freq in find_id_json(modes_frequencies["modes"], item)["freq"]
+    ]), []
+
+
+def _exclude_ft_filter(parameters, modes_frequencies):
+    """Excluding FT8 or FT4 connections."""
+    sql = ""
+    for flag, label, mode_id in (("exclft8", "FT8", "digi-ft8"), ("exclft4", "FT4", "digi-ft4")):
+        if parameters.get(flag):
+            conditions = ["(comment NOT LIKE '%" + label + "%')"]
+            conditions += [
+                "(freq NOT BETWEEN " + str(freq["min"]) + " AND " + str(freq["max"]) + ")"
+                for freq in find_id_json(modes_frequencies["modes"], mode_id)["freq"]
+            ]
+            sql += " AND (" + " AND ".join(conditions) + ")"
+    return sql, []
+
+
+def _comment_filter(logger, parameters):
+    """Text of the comment (issue #26): every term must be there, at least one word of the term;
+    none of the excluded words."""
+    included = _comment_terms(parameters.get("comm_inc"))
+    excluded = _comment_terms(parameters.get("comm_exc"))
+    if included is None or excluded is None:
+        logger.warning("invalid comment filter")
+        return None
+    sql = ""
+    params = []
+    for term in included:
+        sql += " AND (" + " OR ".join("comment LIKE ?" for _ in term) + ")"
+        params += ["%" + _escape_like(word) + "%" for word in term]
+    for word in (w for term in excluded for w in term):
+        sql += " AND COALESCE(comment, '') NOT LIKE ?"
+        params.append("%" + _escape_like(word) + "%")
+    return sql, params
+
+
+def _continents_filter(parameters, continents_cq):
+    """DE and DX continent regions."""
+    sql = ""
+    for key, column in (("de_re", "spottercq"), ("dx_re", "spotcq")):
+        zones = [
+            str(find_id_json(continents_cq["continents"], item)["cq"])
+            for item in parameters.get(key) or []
+        ]
+        if zones:
+            sql += " AND " + column + " IN (" + ",".join(zones) + ")"
+    return sql, []
+
+
+def _zones_filter(parameters):
+    """DE and DX CQ zones."""
+    sql = ""
+    params = []
+    for key, column in (("cqdeInput", "spottercq"), ("cqdxInput", "spotcq")):
+        zone = _to_int(parameters.get(key))
+        if zone is not None:
+            sql += " AND " + column + " = ?"
+            params.append(zone)
+    return sql, params
+
+
 def query_build(logger, parameters, band_frequencies, modes_frequencies, continents_cq, adxo_calls=()):
     """Return (query, params) for the spot list, according to the filters."""
     try:
         # Last rowid fetched by front end
-        last_rowid = _to_int(parameters.get("lr")) or 0
-
         query_string = SPOT_SELECT + " WHERE rowid > ?"
-        params = [last_rowid]
+        params = [_to_int(parameters.get("lr")) or 0]
 
-        # spot dx callsigns
-        dxcalls = parameters.get("dxcalls") or []
-        if dxcalls:
-            if not isinstance(dxcalls, list) or not all(map(_is_callsign, dxcalls)):
-                logger.warning("invalid dx callsign list")
+        # the order of the filters is the order of the conditions in the query
+        for part in (
+            _dxcalls_filter(logger, parameters),
+            _adxo_filter(parameters, adxo_calls),
+            _bands_filter(parameters, band_frequencies),
+            _modes_filter(parameters, modes_frequencies),
+            _exclude_ft_filter(parameters, modes_frequencies),
+            _comment_filter(logger, parameters),
+            _continents_filter(parameters, continents_cq),
+            _zones_filter(parameters),
+        ):
+            if part is None:
                 return NO_QUERY
-            condition, values = _callsign_condition("spotcall", dxcalls)
-            query_string += " AND " + condition
-            params += values
-
-        # only the stations of the announced DX operations (issue #61)
-        if parameters.get("adxo"):
-            calls = [c for c in adxo_calls if _is_callsign(c) and not _has_wildcard(c)]
-            if calls:
-                query_string += " AND spotcall IN (" + ",".join("?" * len(calls)) + ")"
-                params += calls
-            else:
-                query_string += " AND 1 = 0"
-
-        # bands: decoding frequencies with json file
-        bands = [
-            _between(find_id_json(band_frequencies["bands"], item))
-            for item in parameters.get("band") or []
-        ]
-        if bands:
-            query_string += " AND ((" + ") OR (".join(bands) + "))"
-
-        # modes
-        modes = [
-            _between(freq)
-            for item in parameters.get("mode") or []
-            for freq in find_id_json(modes_frequencies["modes"], item)["freq"]
-        ]
-        if modes:
-            query_string += " AND ((" + ") OR (".join(modes) + "))"
-
-        # excluding FT8 or FT4 connections
-        for flag, label, mode_id in (("exclft8", "FT8", "digi-ft8"), ("exclft4", "FT4", "digi-ft4")):
-            if parameters.get(flag):
-                conditions = ["(comment NOT LIKE '%" + label + "%')"]
-                conditions += [
-                    "(freq NOT BETWEEN " + str(freq["min"]) + " AND " + str(freq["max"]) + ")"
-                    for freq in find_id_json(modes_frequencies["modes"], mode_id)["freq"]
-                ]
-                query_string += " AND (" + " AND ".join(conditions) + ")"
-
-        # text of the comment (issue #26): every term must be there, at least one word of the term;
-        # none of the excluded words
-        included = _comment_terms(parameters.get("comm_inc"))
-        excluded = _comment_terms(parameters.get("comm_exc"))
-        if included is None or excluded is None:
-            logger.warning("invalid comment filter")
-            return NO_QUERY
-        for term in included:
-            query_string += " AND (" + " OR ".join("comment LIKE ?" for _ in term) + ")"
-            params += ["%" + _escape_like(word) + "%" for word in term]
-        for word in (w for term in excluded for w in term):
-            query_string += " AND COALESCE(comment, '') NOT LIKE ?"
-            params.append("%" + _escape_like(word) + "%")
-
-        # DE and DX continent regions
-        for key, column in (("de_re", "spottercq"), ("dx_re", "spotcq")):
-            zones = [
-                str(find_id_json(continents_cq["continents"], item)["cq"])
-                for item in parameters.get(key) or []
-            ]
-            if zones:
-                query_string += " AND " + column + " IN (" + ",".join(zones) + ")"
-
-        # DE and DX CQ zones
-        for key, column in (("cqdeInput", "spottercq"), ("cqdxInput", "spotcq")):
-            zone = _to_int(parameters.get(key))
-            if zone is not None:
-                query_string += " AND " + column + " = ?"
-                params.append(zone)
+            query_string += part[0]
+            params += part[1]
 
         query_string += " ORDER BY rowid desc limit 50;"
         logger.debug("%s %s", query_string, params)

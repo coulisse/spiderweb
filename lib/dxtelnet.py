@@ -77,7 +77,7 @@ async def fetch_who_and_version(host, port, user, password=None):
             if match:
                 version_info = f"DXSpider v{match.group(1)} build {match.group(2)}"
                 logging.debug(f"Extracted DXSpider Version: {version_info}")
-                break  
+                break
         else:
             logging.debug("No valid DXSpider version found in the response.")
 

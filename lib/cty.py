@@ -18,6 +18,7 @@ logging.basicConfig(
 
 url = "https://www.country-files.com/cty/cty_wt_mod.dat"
 TIMING = 3600 * 24
+DOWNLOAD_TIMEOUT = 30  # seconds to wait for the server of the country file
 
 class prefix_table:
     """
@@ -170,10 +171,12 @@ class prefix_table:
         """
         try:
             logging.info("connection to: " + url)
-            req = requests.get(url)
-            f = open(cty_local, "wb")
-            f.write(req.content)
-            f.close()
+            response = requests.get(url, timeout=DOWNLOAD_TIMEOUT)
+            response.raise_for_status()  # an error page must not replace the good file
+            partial = cty_local + ".part"
+            with open(partial, "wb") as f:
+                f.write(response.content)
+            os.replace(partial, cty_local)  # the old file stays complete if the download fails
             logging.info("cty file saved in: " + cty_local)
             return 0
 

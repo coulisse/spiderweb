@@ -7,6 +7,35 @@ import time
 #from lib.qry import query_manager
 import pandas as pd
 
+
+# -----------------------------------------------------------------------------------
+# Pieces of SQL built from the band and continent tables (json files of the server).
+# Only placeholders are written in the SQL: every value is a bound parameter.
+# -----------------------------------------------------------------------------------
+def case_by_band(bands, values):
+    """CASE expression on the frequency, one WHEN for each band: returns (sql, params).
+
+    values: what the CASE gives for each band, in the same order of the bands.
+    A band with a frequency that is not a number is an error of the json file."""
+    params = []
+    for band, value in zip(bands, values):
+        params += [float(band["min"]), float(band["max"]), value]
+    return "CASE" + " WHEN freq BETWEEN ? AND ? THEN ?" * len(bands), params
+
+
+def case_by_cq(column, continents):
+    """CASE expression on a column with the CQ zone, one WHEN for each continent: returns (sql, params).
+
+    column is written in the code, never a value of the user. The zones of a continent
+    come as "1,2,3" in the json file: each one must be a whole number."""
+    sql = "CASE"
+    params = []
+    for continent in continents:
+        zones = [int(zone) for zone in str(continent["cq"]).split(",")]
+        sql += " WHEN " + column + " IN (" + ",".join("?" * len(zones)) + ") THEN ?"
+        params += zones + [continent["id"]]
+    return sql, params
+
 # -----------------------------------------------------------------------------------
 # Base class (as template for other classes)
 # -----------------------------------------------------------------------------------
@@ -68,58 +97,26 @@ class ContinentsBandsProvider(BaseDataProvider):
         self.logger.info("Start")
         self.logger.info("doing query...")
 
-        # construct bands query
-        bands_qry_string = "CASE "
         self.logger.debug(band_frequencies)
-        for i in range(len(band_frequencies["bands"])):
-            bands_qry_string += (
-                " WHEN freq between "
-                + str(band_frequencies["bands"][i]["min"])
-                + " AND "
-                + str(band_frequencies["bands"][i]["max"])
-            )
-            bands_qry_string += ' THEN "' + band_frequencies["bands"][i]["id"] + '"'
+        bands = band_frequencies["bands"]
+        bands_sql, bands_params = case_by_band(bands, [band["id"] for band in bands])
+        spottercq_sql, spottercq_params = case_by_cq("spottercq", continents_cq["continents"])
+        spotcq_sql, spotcq_params = case_by_cq("spotcq", continents_cq["continents"])
 
-        # construct continent region query
-        spottercq_qry_string = "CASE "
-        spotcq_qry_string = "CASE "
-        for i in range(len(continents_cq["continents"])):
-            spottercq_qry_string += (
-                " WHEN spottercq in(" + continents_cq["continents"][i]["cq"] + ")"
-            )
-            spottercq_qry_string += (
-                ' THEN "' + continents_cq["continents"][i]["id"] + '"'
-            )
-            spotcq_qry_string += (
-                " WHEN spotcq in(" + continents_cq["continents"][i]["cq"] + ")"
-            )
-            spotcq_qry_string += ' THEN "' + continents_cq["continents"][i]["id"] + '"'
-
-        # construct final query string
-        qry_string = (
-            """
-			SELECT 
-					"""
-            + spottercq_qry_string
-            + """ ELSE spottercq END,
-						"""
-            + spotcq_qry_string
-            + """ ELSE spotcq END,
-						"""
-            + bands_qry_string
-            + """ END,
-						count(0) number
-			from spot 
-				where
-					rowid > (select max(rowid) max_rowid from spot) - 5000 and
-					time > UNIX_TIMESTAMP()-3600
-				group by 1, 2, 3
-				;            
-		"""
+        # the SQL has only placeholders: the values are in params
+        qry_string = (  # nosec B608
+            "SELECT " + spottercq_sql + " ELSE spottercq END, "
+            + spotcq_sql + " ELSE spotcq END, "
+            + bands_sql + " END, count(0) number "
+            "FROM spot "
+            "WHERE rowid > (SELECT max(rowid) max_rowid FROM spot) - 5000 "
+            "AND time > UNIX_TIMESTAMP()-3600 "
+            "GROUP BY 1, 2, 3;"
         )
+        params = spottercq_params + spotcq_params + bands_params
 
-        self.logger.debug(qry_string)
-        self.qm.qry(qry_string)
+        self.logger.debug("%s %s", qry_string, params)
+        self.qm.qry(qry_string, params)
         data = self.qm.get_data()
         if len(data) == 0:
             self.logger.warning("no data found")
@@ -134,7 +131,7 @@ class ContinentsBandsProvider(BaseDataProvider):
     def __normalize_continent(self, data_list, continent, continents_list, band_list):
         data_filtered = []
         for i, item_data in enumerate(data_list):
-            if item_data[0] == continent and not (item_data[3] is None):
+            if item_data[0] == continent and item_data[3] is not None:
                 element = []
                 element.append(item_data[1])
                 element.append(item_data[2])
@@ -348,55 +345,28 @@ class HourBand(BaseDataProvider):
         self.logger.info("doing query...")
 
         self.logger.debug(self.bands)
-        # construct bands query
-        bands_qry_string = "CASE "
-        for i in range(len(self.bands["bands"])):
-            bands_qry_string += (
-                " WHEN freq between "
-                + str(self.bands["bands"][i]["min"])
-                + " AND "
-                + str(self.bands["bands"][i]["max"])
-            )
-            bands_qry_string += ' THEN "' + self.bands["bands"][i]["id"] + '"'
+        bands = self.bands["bands"]
+        bands_sql, bands_params = case_by_band(bands, [band["id"] for band in bands])
+        weight_sql, weight_params = case_by_band(bands, [str(band["min"]) for band in bands])
 
-        # construct bands query weight
-        bands_weight_qry_string = "CASE "
-        for i in range(len(self.bands["bands"])):
-            bands_weight_qry_string += (
-                " WHEN freq between "
-                + str(self.bands["bands"][i]["min"])
-                + " AND "
-                + str(self.bands["bands"][i]["max"])
-            )
-            bands_weight_qry_string += (
-                ' THEN "' + str(self.bands["bands"][i]["min"]) + '"'
-            )
-
-        # construct final query string
-        qry_string = (
-            """
-		select s1.band, s1.hour, s1.total from (
-			SELECT 
-					cast(concat(HOUR (FROM_UNIXTIME(time))) as unsigned) as hour,
-					"""
-            + bands_qry_string
-            + """ ELSE "other" END as band,
-					cast("""
-            + bands_weight_qry_string
-            + """ ELSE 0 END as unsigned) as band_weight,
-					count(0) AS total
-			from spot 
-					WHERE FROM_UNIXTIME(time) > DATE_SUB(now(), INTERVAL 1 MONTH)
-					and rowid > (select max(rowid)-500000 from spot) 
-				group by 1, 2
-				) as s1
-				order by s1.band, s1.hour
-			; 
-		"""
+        # the SQL has only placeholders: the values are in params
+        qry_string = (  # nosec B608
+            "SELECT s1.band, s1.hour, s1.total FROM ("
+            "SELECT cast(concat(HOUR (FROM_UNIXTIME(time))) AS unsigned) AS hour, "
+            + bands_sql + ' ELSE "other" END AS band, '
+            "cast(" + weight_sql + " ELSE 0 END AS unsigned) AS band_weight, "
+            "count(0) AS total "
+            "FROM spot "
+            "WHERE FROM_UNIXTIME(time) > DATE_SUB(now(), INTERVAL 1 MONTH) "
+            "AND rowid > (SELECT max(rowid)-500000 FROM spot) "
+            "GROUP BY 1, 2"
+            ") AS s1 "
+            "ORDER BY s1.band, s1.hour;"
         )
+        params = bands_params + weight_params
 
-        self.logger.debug(qry_string)
-        self.qm.qry(qry_string)
+        self.logger.debug("%s %s", qry_string, params)
+        self.qm.qry(qry_string, params)
         data = self.qm.get_data()
         if len(data) == 0:
             self.logger.warning("no data found")

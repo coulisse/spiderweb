@@ -38,3 +38,44 @@ def test_missing_country_does_not_break_the_table(tmp_path, caplog):
     assert table["I"]["iso"] == "it"
     assert table["XX"]["iso"] == "xx" and table["XX"]["wpx"] == ""
     assert [r.getMessage() for r in caplog.records].count('country "Newland" not found in cfg/country.json') == 1
+
+
+class FakeResponse:
+    def __init__(self, content=b"", status=200):
+        self.content, self.status = content, status
+
+    def raise_for_status(self):
+        if self.status >= 400:
+            raise RuntimeError(f"HTTP {self.status}")
+
+
+def test_download_has_a_timeout_and_replaces_the_file(tmp_path, monkeypatch):
+    local = tmp_path / "cty.dat"
+    local.write_bytes(b"old")
+    seen = {}
+
+    def fake_get(url, **kwargs):
+        seen.update(kwargs)
+        return FakeResponse(b"new data")
+
+    monkeypatch.setattr("lib.cty.requests.get", fake_get)
+    holder = prefix_table.__new__(prefix_table)
+    assert holder.download_cty("http://example.test/cty.dat", str(local)) == 0
+    assert seen["timeout"] > 0
+    assert local.read_bytes() == b"new data" and not (tmp_path / "cty.dat.part").exists()
+
+
+@pytest.mark.parametrize("failure", [FakeResponse(b"<html>error</html>", 503), TimeoutError("too slow")])
+def test_a_failed_download_keeps_the_old_file(tmp_path, monkeypatch, failure):
+    local = tmp_path / "cty.dat"
+    local.write_bytes(b"old")
+
+    def fake_get(url, **kwargs):
+        if isinstance(failure, Exception):
+            raise failure
+        return failure
+
+    monkeypatch.setattr("lib.cty.requests.get", fake_get)
+    holder = prefix_table.__new__(prefix_table)
+    assert holder.download_cty("http://example.test/cty.dat", str(local)) == 1
+    assert local.read_bytes() == b"old"

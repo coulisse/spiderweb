@@ -101,3 +101,8 @@ def test_a_broken_file_falls_back_to_the_backup(cfg_dir):
     assert AppConfig(logging.getLogger("t")).cfg["mycallsign"] == "IU1AAA"
     cfg_dir.write_text(json.dumps(changed(timer__interval=5)))
     assert AppConfig(logging.getLogger("t")).cfg["mycallsign"] == "IU1AAA"
+
+
+@pytest.mark.parametrize("url", [5, True, ["http://a"], {"a": 1}])
+def test_websdr_url_that_is_not_a_text_is_reported_not_an_error(url):
+    assert any(e.startswith("websdr_url") for e in validate_config(changed(websdr_url=url)))

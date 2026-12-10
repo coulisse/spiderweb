@@ -1,5 +1,7 @@
 import logging
 
+import pytest
+
 from lib import plot_data_provider as pdp
 
 
@@ -52,3 +54,59 @@ def test_continent_data_is_found_by_continent():
     provider = Continents()
     assert provider.get_data("EU")["band activity"] == {"x": 1}
     assert provider.get_data("XX") is None
+
+
+# ---- the SQL of the charts has only placeholders; the values of the json files are parameters
+BANDS = [{"id": "20", "min": 14000, "max": 14350}, {"id": "40", "min": 7000, "max": 7200}]
+CONTINENTS = [{"id": "EU", "cq": "14,15,16"}, {"id": "NA", "cq": "1,2"}]
+
+
+def test_case_by_band_binds_every_value():
+    sql, params = pdp.case_by_band(BANDS, ["20", "40"])
+    assert sql == "CASE WHEN freq BETWEEN ? AND ? THEN ? WHEN freq BETWEEN ? AND ? THEN ?"
+    assert params == [14000.0, 14350.0, "20", 7000.0, 7200.0, "40"]
+
+
+def test_case_by_cq_binds_every_value():
+    sql, params = pdp.case_by_cq("spotcq", CONTINENTS)
+    assert sql == "CASE WHEN spotcq IN (?,?,?) THEN ? WHEN spotcq IN (?,?) THEN ?"
+    assert params == [14, 15, 16, "EU", 1, 2, "NA"]
+
+
+@pytest.mark.parametrize("band", [
+    {"id": "x", "min": "1; DROP TABLE spot", "max": 2},
+    {"id": "x", "min": 1, "max": None},
+])
+def test_a_band_with_a_frequency_that_is_not_a_number_is_refused(band):
+    with pytest.raises((ValueError, TypeError)):
+        pdp.case_by_band([band], ["x"])
+
+
+def test_a_cq_zone_that_is_not_a_number_is_refused():
+    with pytest.raises(ValueError):
+        pdp.case_by_cq("spotcq", [{"id": "EU", "cq": "14) OR (1=1"}])
+
+
+class FakeQueryManager:
+    def __init__(self):
+        self.calls = []
+
+    def qry(self, sql, params=()):
+        self.calls.append((sql, list(params)))
+
+    def get_data(self):
+        return []
+
+    def get_headers(self):
+        return []
+
+
+def test_the_queries_of_the_charts_never_contain_a_value_of_the_files():
+    qm = FakeQueryManager()
+    hostile = [{"id": 'a" OR 1=1 --', "min": 1, "max": 2}]
+    pdp.HourBand(logging.getLogger("t"), qm, {"bands": hostile})
+    pdp.ContinentsBandsProvider(logging.getLogger("t"), qm, {"continents": CONTINENTS}, {"bands": hostile})
+    assert len(qm.calls) == 2
+    for sql, params in qm.calls:
+        assert "OR 1=1" not in sql and sql.count("?") == len(params)
+        assert 'a" OR 1=1 --' in params
