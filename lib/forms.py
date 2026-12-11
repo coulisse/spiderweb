@@ -61,3 +61,11 @@ class SetPasswordForm(FlaskForm):
     confirm_password = PasswordField('Confirm password',
                                      validators=[DataRequired(), EqualTo('password', message='Passwords must match.')])
     submit = SubmitField('Set password')
+
+
+class SpotForm(FlaskForm):
+    """A spot to send to the cluster; the values are checked again by lib/spot_send.py."""
+    dx_call = StringField('Callsign you heard', validators=[DataRequired(), Length(max=12)])
+    frequency = StringField('Frequency (kHz)', validators=[DataRequired(), Length(max=9)])
+    comment = StringField('Comment', validators=[Length(max=30)])
+    submit = SubmitField('Send the spot')

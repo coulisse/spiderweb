@@ -51,7 +51,7 @@ def _check_site(errors, cfg):
 
     _text(errors, "mycallsign", cfg.get("mycallsign"), LIMITS["mycallsign"])
     _text(errors, "mail", cfg.get("mail"), LIMITS["mail"])
-    for flag in ("registration_enabled", "websdr_enabled"):
+    for flag in ("registration_enabled", "websdr_enabled", "spot_send_enabled"):
         if flag in cfg and not isinstance(cfg[flag], bool):
             errors.append(f"{flag}: must be true or false")
     if cfg.get("registration_mode", "off") not in REGISTRATION_MODES:

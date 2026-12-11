@@ -19,9 +19,9 @@ from lib.datamanager import DataManager
 from lib import password_policy
 from lib.login_throttle import LoginThrottle
 from lib.session import SessionInterface
-from lib.settings import google_login_available, google_login_enabled, registration_mode
+from lib.settings import google_login_available, google_login_enabled, registration_mode, spot_send_enabled
 from lib.user_manager import UserManager, password_change_required
-from lib.web import admin_routes, api_routes, auth_routes, google_routes, pages_routes
+from lib.web import admin_routes, api_routes, auth_routes, google_routes, pages_routes, spot_routes
 from lib.web.context import AppContext
 from lib.web.helpers import get_nonce
 from lib.web.security import register_security_headers
@@ -64,6 +64,7 @@ def create_app(logger, config=None, data_manager=None, background_tasks=None, us
 
     auth_routes.register_routes(app, ctx)
     google_routes.register_routes(app, ctx)
+    spot_routes.register_routes(app, ctx)
     admin_routes.register_routes(app, ctx)
     pages_routes.register_routes(app, ctx)
     api_routes.register_routes(app, ctx, csrf)
@@ -108,6 +109,7 @@ def _setup_templates(app, ctx):
                 "password_policy": password_policy.page_policy(),
                 "registration_enabled": registration_mode(cfg) != "off",
                 "registration_mode": registration_mode(cfg),
+                "spot_send_enabled": spot_send_enabled(cfg),
                 "google_login_available": google_login_available(cfg, request),
                 "inline_script_nonce": get_nonce()}
 

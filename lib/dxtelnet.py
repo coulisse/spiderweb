@@ -37,30 +37,52 @@ def parse_who(lines):
             logging.error(e1)
     return payload
 
+# DXSpider default prompt ("... dxspider >") or a custom one such as "N0CALL-3>"
+WAIT_LOGIN = b"login:"
+WAIT_PASS = b"password:"
+WAIT_FOR = re.compile(rb"dxspider >|(?:^|\n)[A-Z0-9/]+(?:-\d+)?>")
+
+
+async def _login(reader, writer, user, password):
+    """Log in to the cluster and wait for the prompt. False if the password was asked and never came."""
+    await reader.readuntil(WAIT_LOGIN)
+    writer.write(user.encode('utf-8') + b'\n')
+    if password:
+        try:
+            await asyncio.wait_for(reader.readuntil(WAIT_PASS), timeout=5)
+            writer.write(password.encode('utf-8') + b'\n')
+        except asyncio.TimeoutError:
+            logging.error("Timeout waiting for password prompt")
+            return False
+    await reader.readuntil_pattern(WAIT_FOR)
+    logging.debug("Login successful")
+    return True
+
+
+async def send_command(host, port, user, password, command):
+    """Log in with the telnet user of the node, send one command, and return the answer of the cluster."""
+    reader, writer = await telnetlib3.open_connection(host, port, encoding=None)
+    try:
+        if not await _login(reader, writer, user, password):
+            return "Login timeout"
+        writer.write(command.encode('ascii') + b'\n')
+        answer = await asyncio.wait_for(reader.readuntil_pattern(WAIT_FOR), timeout=10)
+        lines = answer.decode('utf-8', errors='replace').splitlines()
+        return "\n".join(lines[:-1])   # the last line is the prompt
+    finally:
+        writer.close()
+        reader.feed_eof()
+
+
 async def fetch_who_and_version(host, port, user, password=None):
     logging.debug(f"Connecting to {host}:{port} for WHO and SH/VERSION")
-    WAIT_LOGIN = b"login:"
-    WAIT_PASS = b"password:"
-    # DXSpider default prompt ("... dxspider >") or a custom one such as "N0CALL-3>"
-    WAIT_FOR = re.compile(rb"dxspider >|(?:^|\n)[A-Z0-9/]+(?:-\d+)?>")
-
     reader, writer = await telnetlib3.open_connection(host, port, encoding=None)
     who_data = ""
     version_info = "Unknown"
 
     try:
-        await reader.readuntil(WAIT_LOGIN)
-        writer.write(user.encode('utf-8') + b'\n')
-        if password:
-            try:
-                await asyncio.wait_for(reader.readuntil(WAIT_PASS), timeout=5)
-                writer.write(password.encode('utf-8') + b'\n')
-            except asyncio.TimeoutError:
-                logging.error("Timeout waiting for password prompt")
-                return [], "Login timeout"
-
-        await reader.readuntil_pattern(WAIT_FOR)
-        logging.debug("Login successful")
+        if not await _login(reader, writer, user, password):
+            return [], "Login timeout"
 
         writer.write(b'who\n')
         who_response = await reader.readuntil_pattern(WAIT_FOR)

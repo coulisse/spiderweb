@@ -1,0 +1,67 @@
+"""Page to send a spot to the DX cluster (only for the users who are logged in, and only if the sysop enables it)."""
+import flask
+from flask import render_template, redirect, url_for, flash
+from flask_login import login_required, current_user
+
+from lib.forms import SpotForm
+from lib.settings import spot_send_enabled
+from lib.spot_send import build_spot, max_comment, spotter_callsign
+
+
+def _bands(ctx):
+    return ctx.data_manager.band_frequencies.get("bands", [])
+
+
+def _page(ctx, form, spotter):
+    return render_template('spot.html', form=form, spotter=spotter, max_comment=max_comment(spotter or ""),
+                           bands=_bands(ctx))
+
+
+def _telnet_settings(ctx):
+    telnet = (ctx.cfg or {}).get("telnet") or {}
+    return telnet if all(telnet.get(key) for key in ("telnet_host", "telnet_port", "telnet_user")) else None
+
+
+def _send(ctx, form, spotter):
+    """Check the spot and send it. Return True if the cluster has accepted it."""
+    command, problem = build_spot(form.dx_call.data, form.frequency.data, form.comment.data, spotter, _bands(ctx))
+    if problem:
+        flash(problem, 'danger')
+        return False
+    spot = command.split(" ", 3)[1:3]    # frequency and callsign: the same spot is not sent twice in a row
+    problem = ctx.spot_limiter.check(current_user.username, tuple(spot))
+    if problem:
+        flash(problem, 'danger')
+        return False
+    telnet = _telnet_settings(ctx)
+    if telnet is None:
+        flash('The cluster connection is not configured.', 'danger')
+        return False
+    ctx.spot_limiter.record(current_user.username, tuple(spot))
+    try:
+        accepted, reply = ctx.send_spot(telnet, command)
+    except Exception as e:     # not reachable, timeout, the cluster closed the connection...
+        ctx.logger.error(f"Spot not sent: {type(e).__name__}: {e}")
+        flash('The cluster is not reachable now. The spot was not sent.', 'danger')
+        return False
+    ctx.logger.info(f"Spot by {current_user.username}: {command!r}, answer: {reply!r}")
+    if accepted:
+        flash('Spot sent to the cluster.' + (f' Answer: {reply}' if reply else ''), 'success')
+    else:
+        flash(f'The cluster did not accept the spot: {reply}', 'danger')
+    return accepted
+
+
+def register_routes(app, ctx):
+    @app.route('/spot', methods=['GET', 'POST'])
+    @login_required
+    def spot_form():
+        if not spot_send_enabled(ctx.cfg):
+            flask.abort(404)
+        spotter = spotter_callsign(current_user)
+        form = SpotForm()
+        if spotter is None:
+            flash('To send spots your username must be your callsign.', 'danger')
+        elif form.validate_on_submit() and _send(ctx, form, spotter):
+            return redirect(url_for('spot_form'))
+        return _page(ctx, form, spotter)

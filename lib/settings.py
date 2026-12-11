@@ -32,3 +32,8 @@ def google_login_available(cfg, request):
     """Show the button of Google: enabled, and the visitor uses https (or localhost): Google refuses plain http."""
     host = (request.host or "").split(":")[0]
     return google_login_enabled(cfg) and (request.is_secure or host in ("localhost", "127.0.0.1"))
+
+
+def spot_send_enabled(cfg):
+    """Sending spots to the cluster from the web is off unless the sysop turns it on (spot_send_enabled)."""
+    return (cfg or {}).get("spot_send_enabled") is True

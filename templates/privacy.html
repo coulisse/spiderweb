@@ -110,6 +110,10 @@
 	<p>If you register, we store your callsign (it is your username) and your password, only as a hash that cannot be read
 		back. The email address is optional: it is stored only until an administrator answers your request, then it is
 		deleted. An account that nobody approves is deleted after 7 days.</p>
+	{% if spot_send_enabled %}
+	<p>If you send a spot, the callsign you heard, the frequency and your comment are sent to the DX cluster together with
+		your callsign (at the end of the comment): everybody on the cluster can see them.</p>
+	{% endif %}
 	{% if google_login_available %}
 	<p>If you register or log in with your Google account, the site receives from Google your Google user id, which links
 		the Google account to your account here, and your email address, which is kept only until an administrator answers

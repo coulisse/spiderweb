@@ -571,3 +571,98 @@ def test_admin_page_shows_the_rules_and_the_check(client, services):
     assert "at least 15 characters" in html and 'id="password-policy"' in html
     assert 'data-username-input="#username"' in html          # new user: the name typed in the form
     assert 'data-password-check="compact"' in html and 'data-username="iu1bow"' in html  # one line for each user
+
+
+# --- spots sent to the cluster ---
+
+def spot_setup(services, client, enabled=True, reply=(True, "")):
+    services["config"].cfg["spot_send_enabled"] = enabled
+    services["config"].cfg["telnet"] = {"telnet_host": "h", "telnet_port": "7300", "telnet_user": "N0CALL", "telnet_password": ""}
+    services["data_manager"].band_frequencies = {"bands": [{"id": "20", "min": 14000.0, "max": 14350.0}]}
+    sent = []
+    ctx = client.application.extensions["spiderweb"]
+    ctx.send_spot = lambda telnet, command: (sent.append((telnet["telnet_user"], command)), reply)[1]
+    return sent
+
+
+SPOT = {"dx_call": "iu1bow", "frequency": "14074", "comment": "FT8 -12 dB"}
+
+
+def test_sending_spots_is_off_unless_the_sysop_turns_it_on(client, services):
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    assert client.get("/spot").status_code == 404
+    assert "Send spot" not in client.get("/index.html").get_data(as_text=True)
+    spot_setup(services, client)
+    assert client.get("/spot").status_code == 200
+    assert "Send spot" in client.get("/index.html").get_data(as_text=True)
+
+
+def test_spots_need_a_logged_in_user(client, services):
+    sent = spot_setup(services, client)
+    assert client.get("/spot").status_code == 302
+    assert client.post("/spot", data=SPOT).status_code == 302 and sent == []
+
+
+def test_a_spot_is_sent_with_the_login_of_the_node_and_signed_by_the_user(client, services):
+    sent = spot_setup(services, client)
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    response = client.post("/spot", data=SPOT)
+    assert response.status_code == 302
+    assert sent == [("N0CALL", "dx 14074.0 IU1BOW FT8 -12 dB de IU1ABC")]
+    assert "Spot sent" in client.get("/spot").get_data(as_text=True)
+
+
+def test_a_spot_is_refused_without_a_callsign_or_with_wrong_values(client, services):
+    sent = spot_setup(services, client)
+    make_user(services, "mario")      # the username is not a callsign
+    login(client, "mario")
+    assert "must be your callsign" in client.post("/spot", data=SPOT).get_data(as_text=True)
+    make_user(services, "iu1abc")
+    client.get("/logout")
+    login(client, "iu1abc")
+    for change in ({"frequency": "9999"}, {"dx_call": "no"}, {"comment": "x" * 25}):
+        assert client.post("/spot", data={**SPOT, **change}).status_code == 200
+    assert sent == []
+
+
+def test_the_cluster_that_refuses_or_is_not_reachable_is_told_to_the_user(client, services):
+    sent = spot_setup(services, client, reply=(False, "Sorry, you are not allowed"))
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    assert "did not accept" in client.post("/spot", data=SPOT, follow_redirects=True).get_data(as_text=True)
+    def unreachable(telnet, command):
+        raise ConnectionError("down")
+    client.application.extensions["spiderweb"].send_spot = unreachable
+    assert "not reachable" in client.post("/spot", data={**SPOT, "dx_call": "iu1xyz"}).get_data(as_text=True)
+
+
+def test_spots_are_limited_and_the_same_spot_is_not_repeated(client, services):
+    sent = spot_setup(services, client)
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    client.post("/spot", data=SPOT)
+    assert "few minutes" in client.post("/spot", data=SPOT).get_data(as_text=True)
+    for n in range(9):
+        client.post("/spot", data={**SPOT, "dx_call": f"iu1x{chr(97 + n)}"})
+    assert "too many spots" in client.post("/spot", data={**SPOT, "dx_call": "iu1zzz"}).get_data(as_text=True)
+    assert len(sent) == 10
+
+
+def test_a_spot_without_the_csrf_token_is_refused(app, services):
+    sent = spot_setup(services, app.test_client())
+    app.config["WTF_CSRF_ENABLED"] = True
+    client = app.test_client()
+    make_user(services, "iu1abc")
+    app.config["WTF_CSRF_ENABLED"] = False
+    login(client, "iu1abc")
+    app.config["WTF_CSRF_ENABLED"] = True
+    assert client.post("/spot", data=SPOT).status_code == 400 and sent == []
+
+
+def test_the_menu_shows_the_profile_icon(client, services):
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    page = client.get("/index.html").get_data(as_text=True)
+    assert "bi-person-circle" in page and "Profile" in page and ">Account<" not in page

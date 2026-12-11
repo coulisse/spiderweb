@@ -151,6 +151,7 @@ After the login, the menu bar shows the links *Admin* and *Logout*.
 
 Off by default. Set `registration_mode` in the configuration (it needs no restart): a *Register* link appears in the menu bar.
 
+| `spot_send_enabled` | `true` lets the logged in users send spots to the cluster (default `false`, see [Sending spots from the web](#sending-spots-from-the-web)) |
 | `google_login` | `{"enabled": false, "client_id": "", "client_secret": ""}`: login with Google, see [Login with Google](docs/google-login.md). The secret is hidden in the administration page |
 | `registration_mode` | what happens |
 |---|---|
@@ -163,6 +164,16 @@ Off by default. Set `registration_mode` in the configuration (it needs no restar
 3. *Approve* activates the account (profile *Standard User*); *Reject* deletes it. In both cases the email address of the request is deleted.
 
 The account is only for this web site. If your DXSpider requires registered users, you still have to register the callsign there (`set/register CALL` and `set/password CALL password`).
+
+#### Sending spots from the web
+
+Off by default, because a spot is public on the cluster. Set `"spot_send_enabled": true` in the configuration (it needs no restart): the users who are logged in see *Send spot* in the menu.
+
+- The user enters the callsign, the frequency in kHz and a short comment. The frequency must be in one of the bands of `bands.json`. Only users whose username is their callsign can send spots (the callsign is added at the end of the comment as `de CALL`, and the comment can have at most `30 - len(" de CALL")` characters).
+- The spot is sent with the telnet login of the node (`telnet_user` of the configuration), as `dx FREQ CALL comment`. That login must be allowed to send spots on your DXSpider (it is the callsign the web site uses to connect), so on the cluster the spot appears as sent by the node, signed by the user in the comment.
+- Nothing is sent to the cluster except that line: callsign, frequency and comment are checked and no control character is accepted.
+- Limits: 10 spots every 10 minutes for each user, 60 every hour for the whole site, and the same station on the same frequency is not accepted twice in 5 minutes.
+- The answer of the cluster is shown to the user. If it looks like a refusal (*sorry*, *not allowed*, ...) the user is told that the spot was not accepted.
 
 #### Login with Google
 

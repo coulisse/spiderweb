@@ -14,6 +14,7 @@
     "proxy_hops": 0,
     "registration_mode": "off",
     "google_login": { "enabled": false, "client_id": "", "client_secret": "" },
+    "spot_send_enabled": false,
     "websdr_enabled": true,
     "websdr_url": "http://websdr.ewi.utwente.nl:8901/?tune={freq}{mode}",
     "telnet": {
