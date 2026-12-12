@@ -494,6 +494,15 @@ span.search-callsign {
 /* QR code of the two-step verification */
 .qr-code { width: 240px; max-width: 100%; height: auto; background: #fff; }
 
+/* the name of the user in the menu bar: a long one is cut (the whole name is in the tooltip) */
+.navbar .nav-username {
+	display: inline-block;
+	max-width: 14ch;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	vertical-align: bottom;
+}
+
 /* the menu items are never split on two lines: when there is no room the menu collapses (below 1200 px) */
 .navbar .nav-link {
 	white-space: nowrap;

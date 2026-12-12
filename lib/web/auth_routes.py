@@ -18,7 +18,7 @@ CREATED = 'Account created. You can log in now.'
 def logged_in(ctx, user, next_page=None):
     login_user(user)
     ctx.logger.info(f"User {user.username} logged in successfully.")
-    flash('Login successful!', 'success')
+    flash(f'Logged in as {user.username}.', 'success')
     if user.must_change_password:
         return redirect(url_for('change_password'))
     next_page = next_page or request.args.get('next')

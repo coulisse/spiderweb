@@ -79,8 +79,8 @@
 					</ul>
 					<ul class="navbar-nav">
 						{% if current_user.is_authenticated %}
-						{% if current_user.profile == 'admin' %}<li class="nav-item"><a class="nav-link" href="/admin">Admin</a></li>{% endif %}
-						<li class="nav-item"><a class="nav-link" href="/account" title="Profile"><i class="bi bi-person-circle" aria-hidden="true"></i> Profile</a></li>
+						{% if current_user.profile == 'admin' %}<li class="nav-item"><a class="nav-link {% if request.path.startswith('/admin') %} active {% endif %}" href="/admin" title="Administration" aria-label="Administration"><i class="bi bi-gear" aria-hidden="true"></i></a></li>{% endif %}
+						<li class="nav-item"><a class="nav-link {% if request.path.startswith('/account') %} active {% endif %}" href="/account" title="Profile of {{ current_user.username }}" aria-label="Profile of {{ current_user.username }}"><i class="bi bi-person-circle" aria-hidden="true"></i> <span class="nav-username">{{ current_user.username }}</span></a></li>
 						<li class="nav-item"><a class="nav-link" href="/logout">Logout</a></li>
 						{% else %}
 						{% if registration_enabled %}<li class="nav-item"><a class="nav-link" href="/register">Register</a></li>{% endif %}

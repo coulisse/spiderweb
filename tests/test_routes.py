@@ -720,3 +720,32 @@ def test_the_menu_collapses_before_its_items_are_split_on_two_lines(client):
     css = open("static/css/dev/style.css").read()
     assert ".navbar .nav-link" in css and "white-space: nowrap" in css
     assert ".navbar .nav-link" in open("static/css/rel/style.min.css").read()
+
+
+def navbar_right(page):
+    return page.split('<ul class="navbar-nav">')[1].split("</ul>")[0]
+
+
+def test_the_menu_shows_who_is_logged_in_with_the_icon_and_the_name(client, services):
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    right = navbar_right(client.get("/index.html").get_data(as_text=True))
+    assert 'bi-person-circle' in right and '<span class="nav-username">iu1abc</span>' in right
+    assert "bi-gear" not in right and "Administration" not in right      # only for the administrators
+    assert "Profile of iu1abc" in right and ">Profile<" not in right
+
+
+def test_the_administrator_has_a_gear_without_words_and_the_name(client, services):
+    make_user(services, "admin2", "admin")
+    login(client, "admin2")
+    right = navbar_right(client.get("/admin", follow_redirects=True).get_data(as_text=True))
+    assert 'href="/admin"' in right and "bi-gear" in right and 'aria-label="Administration"' in right
+    assert ">Admin<" not in right and ">Administration<" not in right             # no word, only the icon
+    assert '<span class="nav-username">admin2</span>' in right
+    assert right.index("bi-gear") < right.index("bi-person-circle") < right.index("Logout")
+
+
+def test_the_login_message_says_the_user(client, services):
+    make_user(services, "iu1abc")
+    client.post("/login", data={"username": "iu1abc", "password": GOOD_PASSWORD})
+    assert "Logged in as iu1abc." in client.get("/account").get_data(as_text=True)    # a page that shows the messages

@@ -70,7 +70,7 @@ def _enabled_or_404(ctx):
 def _signed_in(ctx, user, next_page=None):
     login_user(user)
     ctx.logger.info(f"User {user.username} logged in with Google.")
-    flash('Login successful!', 'success')
+    flash(f'Logged in as {user.username}.', 'success')
     return redirect(next_page if is_local_path(next_page) else url_for('spots'))
 
 
