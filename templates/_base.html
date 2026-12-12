@@ -87,7 +87,12 @@
 						<li class="nav-item"><a class="nav-link" href="/login">Login</a></li>
 						{% endif %}
 					</ul>
-					{% block navtools %}{% endblock %}
+					{% block navtools %}
+					<button type="button" id="btn-sound" class="btn btn-link nav-link px-2 text-white-50" aria-label="sound for new spots" aria-pressed="false" title="Sound for new spots: off">
+						<i class="bi-volume-mute-fill fs-5"></i>
+					</button>
+
+					{% endblock %}
 					<div id="MyClockDisplay" class="text-white-50 d-none d-xxl-block"></div>
 					<div class="text-white-50 d-none d-xxl-block">&nbsp;(UTC)&nbsp;&nbsp;</div>
 					{% block callsign %}

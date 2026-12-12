@@ -749,3 +749,19 @@ def test_the_login_message_says_the_user(client, services):
     make_user(services, "iu1abc")
     client.post("/login", data={"username": "iu1abc", "password": GOOD_PASSWORD})
     assert "Logged in as iu1abc." in client.get("/account").get_data(as_text=True)    # a page that shows the messages
+
+
+@pytest.mark.parametrize("path", ["/index.html", "/plots.html", "/login", "/cookies.html", "/account"])
+def test_the_sound_button_is_in_the_menu_bar_of_every_page(client, services, path):
+    """The button was only in the spot list, so the menu bar changed when the user went to another page."""
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    page = client.get(path, follow_redirects=True).get_data(as_text=True)
+    assert 'id="btn-sound"' in page and page.count('id="btn-sound"') == 1
+
+
+def test_the_sound_code_is_loaded_with_every_page_not_only_with_the_spot_list():
+    common, table = open("static/js/dev/common.js").read(), open("static/js/dev/table.js").read()
+    assert "function toggle_sound" in common and "function play_beep" in common
+    assert "function toggle_sound" not in table and "play_beep()" in table
+    assert "function toggle_sound" in open("static/js/rel/common.min.js").read() or "toggle_sound" in open("static/js/rel/common.min.js").read()

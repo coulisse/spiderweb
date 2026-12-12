@@ -29,10 +29,6 @@ form_filters.addEventListener('reset', () => setTimeout(() => {
 }, 0));
 document.getElementById('filters-clear').addEventListener('click', () => form_filters.reset());
 refresh_timer(); //run first data fetch
-show_sound_state();
-//browsers play audio only after a user action: the first click unlocks it
-document.addEventListener('pointerdown', () => { if (sound_enabled()) get_audio(); });
-document.getElementById('btn-sound').addEventListener('click', toggle_sound);
 document.getElementById('bodyspot').addEventListener('click', (event) => {
 	const label = event.target.closest('.spot-mode');
 	if (label) {
