@@ -360,6 +360,7 @@ def test_the_page_has_an_input_for_every_parameter_with_the_stored_value(client,
     for secret in ("dbpass", "tpass", "gsecret"):
         assert secret not in page
     assert page.count(MASK) >= 3 and 'name="menu-1-label" value="Sources"' in page
+    assert "Opens in a new tab" in page and "New tab</label>" not in page
     assert "Advanced (JSON)" in page and 'name="configurations_data"' in page      # the JSON editor is still there
 
 

@@ -184,7 +184,7 @@
     <div class="col-12 col-md-5"><input class="form-control form-control-sm{{ ' is-invalid' if problem }}" type="text" name="menu-{{ n }}-link" value="{{ row.link }}" placeholder="/page.html or https://..." aria-label="Link" maxlength="300" inputmode="url" spellcheck="false"></div>
     <div class="col-auto pt-1">
         <input type="hidden" name="menu-{{ n }}-external" value="0">
-        <div class="form-check"><input class="form-check-input" type="checkbox" name="menu-{{ n }}-external" value="1" id="menu-ext-{{ n }}"{% if row.external %} checked{% endif %}><label class="form-check-label small" for="menu-ext-{{ n }}">New tab</label></div>
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="menu-{{ n }}-external" value="1" id="menu-ext-{{ n }}"{% if row.external %} checked{% endif %}><label class="form-check-label small" for="menu-ext-{{ n }}" title="Tick it for a link to another site: it opens in a new browser tab">Opens in a new tab</label></div>
     </div>
     <div class="col-auto btn-group btn-group-sm" role="group" aria-label="Move or remove">
         <button type="button" class="btn btn-outline-secondary" data-menu-action="up" aria-label="Move up"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
@@ -214,7 +214,7 @@
                 {% endfor %}
                 <fieldset class="mb-4">
                     <legend class="h5 border-bottom pb-1">Menu</legend>
-                    <p class="small text-muted">The items of the menu bar, in this order (a row left empty is ignored).</p>
+                    <p class="small text-muted">The items of the menu bar, in this order (a row left empty is ignored). Tick <strong>Opens in a new tab</strong> for the links to other sites (for example GitHub): the visitor stays on this site in the first tab. The pages of this site open in the same tab.</p>
                     <div id="menu-rows" data-max="{{ max_menu_rows }}">
                         {% for row in menu_rows %}{{ menu_row(loop.index0, row, menu_problems.get('menu.' ~ loop.index)) }}{% endfor %}
                     </div>
