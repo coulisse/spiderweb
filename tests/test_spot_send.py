@@ -1,7 +1,7 @@
 import pytest
 
 from lib import spot_send
-from lib.spot_send import SpotLimiter, build_spot, max_comment, spotter_callsign
+from lib.spot_send import SpotLimiter, build_spot, max_comment, spotter_callsign, valid_dx_call
 
 BANDS = [{"id": "20", "min": 14000.0, "max": 14350.0}, {"id": "40", "min": 7000.0, "max": 7200.0}]
 
@@ -14,6 +14,12 @@ def test_a_valid_spot_becomes_a_dx_command_signed_by_the_user():
     assert spot() == ("dx 14074.0 IU1BOW FT8 -12 dB de IU1ABC", None)
     assert spot(call=" iu1bow ", freq="7030,5", comment="")[0] == "dx 7030.5 IU1BOW de IU1ABC"
     assert spot(call="3b8/iu1bow")[0].startswith("dx 14074.0 3B8/IU1BOW")
+    assert spot(call="IU1BOW2")[0].startswith("dx 14074.0 IU1BOW2 ")
+
+
+@pytest.mark.parametrize("call", ["IU12", "IU1BOW2", "K1A", "3DA0XX", "IU1BOW/P"])
+def test_callsigns_with_digits_in_the_suffix(call):
+    assert valid_dx_call(call) is (call != "IU12")
 
 
 @pytest.mark.parametrize("call", ["", "IU1", "HELLO", "12345", "IU1BOW\nsh/who", "IU1 BOW", "A" * 13, "IU1BOW;", "//IU1BOW", "A1", "IU1BOW/"])

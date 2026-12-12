@@ -15,8 +15,9 @@ from lib.dxtelnet import send_command
 MAX_COMMENT = 30          # a spot line has room for about 30 characters of comment: the callsign of the user takes part of it
 REPLY_LIMIT = 200         # characters of the answer of the cluster shown to the user
 TIMEOUT = 15              # seconds for the whole operation
-# [prefix/]prefix + digit + suffix ending with a letter [/portable]: IU1BOW, K1A, 3DA0XX, 3B8/IU1BOW, IU1BOW/P
-DX_CALL = re.compile(r"(?:[A-Z0-9]{1,4}/)?[A-Z0-9]{1,3}[0-9][A-Z0-9]{0,3}[A-Z](?:/[A-Z0-9]{1,4})?")
+# [prefix/]prefix + digit + suffix of 1-4 characters with at least one letter [/portable]:
+# IU1BOW, K1A, 3DA0XX, IU1BOW2, 3B8/IU1BOW, IU1BOW/P
+DX_CALL = re.compile(r"(?:[A-Z0-9]{1,4}/)?[A-Z0-9]{1,3}[0-9](?=[A-Z0-9]*[A-Z])[A-Z0-9]{1,4}(?:/[A-Z0-9]{1,4})?")
 FREQUENCY = re.compile(r"[0-9]{3,6}(?:[.,][0-9]{1,2})?")
 PRINTABLE = re.compile(r"[ -~]*")
 REFUSED = re.compile(r"sorry|error|invalid|not allowed|must be|unknown|refused|illegal", re.IGNORECASE)
