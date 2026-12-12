@@ -666,3 +666,15 @@ def test_the_menu_shows_the_profile_icon(client, services):
     login(client, "iu1abc")
     page = client.get("/index.html").get_data(as_text=True)
     assert "bi-person-circle" in page and "Profile" in page and ">Account<" not in page
+
+
+@pytest.mark.parametrize("path", ["/account", "/login", "/register", "/spot"])
+def test_every_page_keeps_the_menu_and_the_footer(client, services, path):
+    """Pages that render their template directly (profile, login, ...) must still show the menu of the site."""
+    services["config"].cfg["registration_mode"] = "approval"
+    services["config"].cfg["spot_send_enabled"] = True
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    page = client.get(path, follow_redirects=True).get_data(as_text=True)
+    assert "Charts &amp; stats" in page or "Charts & stats" in page
+    assert "Website unique visits" in page

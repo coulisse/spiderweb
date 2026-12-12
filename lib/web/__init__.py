@@ -105,7 +105,9 @@ def _setup_templates(app, ctx):
     @app.context_processor
     def inject_site_data():
         cfg = ctx.cfg or {}
-        return {"mycallsign": cfg.get("mycallsign", ""),
+        # the common data of every page (menu, footer): a page that does not pass them still has the menu
+        return {**(ctx.page_context() or {}),
+                "mycallsign": cfg.get("mycallsign", ""),
                 "password_policy": password_policy.page_policy(),
                 "registration_enabled": registration_mode(cfg) != "off",
                 "registration_mode": registration_mode(cfg),
