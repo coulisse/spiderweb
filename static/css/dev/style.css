@@ -493,3 +493,8 @@ span.search-callsign {
 
 /* QR code of the two-step verification */
 .qr-code { width: 240px; max-width: 100%; height: auto; background: #fff; }
+
+/* the menu items are never split on two lines: when there is no room the menu collapses (below 1200 px) */
+.navbar .nav-link {
+	white-space: nowrap;
+}

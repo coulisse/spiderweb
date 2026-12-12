@@ -712,3 +712,11 @@ def test_the_scripts_of_every_page_have_an_absolute_address(client, services, pa
     login(client, "iu1adm")
     page = client.get(path, follow_redirects=True).get_data(as_text=True)
     assert 'src="/static/' in page and 'src="static/' not in page and "href=\"static/" not in page
+
+
+def test_the_menu_collapses_before_its_items_are_split_on_two_lines(client):
+    page = client.get("/index.html").get_data(as_text=True)
+    assert "navbar-expand-xl" in page and "navbar-expand-lg" not in page
+    css = open("static/css/dev/style.css").read()
+    assert ".navbar .nav-link" in css and "white-space: nowrap" in css
+    assert ".navbar .nav-link" in open("static/css/rel/style.min.css").read()

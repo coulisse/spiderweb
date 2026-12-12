@@ -53,7 +53,7 @@
 	<header>
 		{% block menu %}
 		<!-- nav bar -->
-		<nav class="navbar px-2 navbar-expand-lg navbar-dark bg-dark">
+		<nav class="navbar px-2 navbar-expand-xl navbar-dark bg-dark">
 			<div class="container-fluid">
 				<a class="navbar-brand" href="/">
 					<img src="/static/images/icons/icon-72x72.png" width="30" height="30"
@@ -88,8 +88,8 @@
 						{% endif %}
 					</ul>
 					{% block navtools %}{% endblock %}
-					<div id="MyClockDisplay" class="text-white-50 d-none d-lg-block"></div>
-					<div class="text-white-50 d-none d-lg-block">&nbsp;(UTC)&nbsp;&nbsp;</div>
+					<div id="MyClockDisplay" class="text-white-50 d-none d-xxl-block"></div>
+					<div class="text-white-50 d-none d-xxl-block">&nbsp;(UTC)&nbsp;&nbsp;</div>
 					{% block callsign %}
 					<form method="POST" class="d-flex" id="form-callsign" enctype="application/x-www-form-urlencoded">
 						<input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
