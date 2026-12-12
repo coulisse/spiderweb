@@ -10,7 +10,7 @@
 </head>
 {% block titles %}
 <h1 class="display-4 text-white">Two-step verification</h1>
-<p class="lead text-light">Enter your password</p>
+<p class="lead text-light">Turn it on</p>
 {% endblock %}
 {% block filters %}
 {% endblock %}
@@ -30,13 +30,27 @@
     {% endwith %}
     <form method="POST" class="mt-4 p-4 border rounded shadow-sm bg-light">
         {{ form.hidden_tag() }}
-        <p>Google has recognised you. You have the two-step verification: enter your password to finish the login.</p>
+        <ol class="small ps-3">
+            <li>Install an authenticator app on your phone (Google Authenticator, Microsoft Authenticator, Aegis, FreeOTP, 2FAS&hellip;).</li>
+            <li>In the app add an account and scan this QR code.</li>
+        </ol>
+        <div class="text-center mb-2">{{ qr|safe }}</div>
+        <p class="small text-center text-muted">Cannot scan it? Enter this key in the app (time-based):<br>
+            <code class="user-select-all">{{ secret }}</code></p>
+        <ol class="small ps-3" start="3"><li>Enter here the 6-digit code that the app shows.</li></ol>
+        <div class="mb-3">
+            {{ form.code.label(class="form-label") }}
+            {{ form.code(class="form-control form-control-lg text-center", autocomplete="one-time-code", inputmode="numeric", pattern="[0-9 ]*", maxlength=7, autofocus=True) }}
+        </div>
+        {% if has_password %}
         <div class="mb-3">
             {{ form.password.label(class="form-label") }}
-            {{ form.password(class="form-control", autocomplete="current-password", autofocus=True) }}
+            {{ form.password(class="form-control", autocomplete="current-password") }}
+            <div class="form-text">Your password confirms that it is you.</div>
         </div>
-        <p class="small text-muted">You have five minutes. <a href="{{ url_for('login') }}">Cancel</a></p>
-        <div class="d-grid">{{ form.submit(class="btn btn-primary") }}</div>
+        {% endif %}
+        <div class="d-grid">{{ form.submit(class="btn btn-primary", value="Turn on") }}</div>
+        <p class="small mt-2 mb-0"><a href="{{ url_for('account') }}">Cancel</a></p>
     </form>
 </div>
 {% endblock %}

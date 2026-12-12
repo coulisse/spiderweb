@@ -158,15 +158,8 @@ The same client can be used by several sites (`localhost`, `www`, `test`): each 
 - **Later.** The user logs in with the same Google account, whatever its name or email become.
 - **Account page.** Who has a password can link or unlink a Google account; who registered with Google can also set a password
   (needed to unlink Google, otherwise there would be no way to log in).
-- **Two-step verification (optional).** Who has a password and a linked Google account can turn it on in the *Profile* page.
-  From then on, after the right password the user must also sign in with **the same Google account**; a different Google account
-  is refused, and the user has five minutes and one attempt for each password. Turning it on or off needs the same confirmation
-  with Google, so a stolen session cannot turn it off. The login *with* Google asks the **password** after Google (same five
-  minutes, same limit of failed attempts as the login), so there is never a way in with only one of the two.
-  The Google account cannot be unlinked while it is on. If a user loses the Google account, an administrator turns the
-  verification off from the *Users* table of the administration page. If the login with Google is switched off on the site, the
-  users who have the verification cannot log in with the password until it is switched on again or an administrator turns their
-  verification off. The account chooser is always shown; Google does not tell the site whether its own second factor was used.
+- **Two-step verification.** It does not depend on Google: see the README (*Two-step verification*). A user who has it also enters
+  the code of the app after logging in with Google.
 - **SameSite.** When the login with Google is enabled, the session cookie is `SameSite=Lax` instead of `Strict`: Google sends the
   visitor back with a navigation from another site, and a Strict cookie would not arrive. It is still not sent with forms or requests
   of other sites.

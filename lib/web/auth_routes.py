@@ -7,7 +7,7 @@ from flask_login import login_user, logout_user, login_required, current_user
 
 from lib.forms import LoginForm, ChangePasswordForm, RegisterForm
 from lib.callsign import clean_callsign, known_prefix, valid_callsign, valid_email
-from lib.settings import MAX_PENDING, google_login_enabled, registration_mode
+from lib.settings import MAX_PENDING, registration_mode
 from lib.user_manager import ACTIVE, PENDING
 from lib.util import is_local_path
 
@@ -25,20 +25,14 @@ def logged_in(ctx, user, next_page=None):
     return redirect(next_page if is_local_path(next_page) else url_for('spots'))
 
 
-MFA_SESSION = "mfa_pending"     # who has entered the right password and has to confirm with Google
+MFA_SESSION = "mfa_pending"     # who has passed the first step (password or Google) and has to enter the code
 MFA_SECONDS = 300
+MFA_ATTEMPTS = 5
 
 
-def _second_step(ctx, user):
-    """The password is right but the user has the two-step verification: the login is completed by Google.
-    Return the response, or None to show the login form again."""
-    if not google_login_enabled(ctx.cfg):
-        flash('The two-step verification of this user needs the login with Google, which is not active on this '
-              'site. Ask the administrator.', 'danger')
-        ctx.logger.warning(f"Login of {user.username} refused: two-step verification without Google.")
-        return None
-    next_page = request.args.get('next')
-    session[MFA_SESSION] = {"user": user.username, "until": time.time() + MFA_SECONDS,
+def second_step(ctx, user, next_page=None):
+    """The first step is right but the user has the two-step verification: ask the code of the app."""
+    session[MFA_SESSION] = {"user": user.username, "until": time.time() + MFA_SECONDS, "tries": 0,
                             "next": next_page if is_local_path(next_page) else None}
     return redirect(url_for('login_mfa'))
 
@@ -57,9 +51,9 @@ def _login_attempt(ctx, form):
         flash('Your registration is waiting for the approval of an administrator.', 'info')
         return None
     if user:
+        if user.mfa:      # the failures of the address are cleared only after the code
+            return second_step(ctx, user, request.args.get('next'))
         ctx.login_throttle.success(client)
-        if user.mfa:
-            return _second_step(ctx, user)
         return logged_in(ctx, user)
     ctx.login_throttle.failure(client)
     flash('Login failed. Check your username and password.', 'danger')

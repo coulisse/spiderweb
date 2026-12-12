@@ -141,14 +141,14 @@
 			<span id="version">v2.6</span>
 		</div>					
 	</footer>
-	<script async src="static/js/rel/load-sw.min.js"></script>
+	<script async src="/static/js/rel/load-sw.min.js"></script>
 	<script nonce="{{ inline_script_nonce }}">
 		{% block app_data %}
 		var my_callsign = '{{mycallsign}}';
 		var websdr_url = {{ (websdr_url or '')|tojson|safe }};
 		{% endblock app_data %}
 	</script>
-	<script defer src="static/js/rel/common.min.js"></script>
+	<script defer src="/static/js/rel/common.min.js"></script>
 
 	<!-- Bootstrap -->
 	<script defer src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.9/js/bootstrap.bundle.min.js"
@@ -162,7 +162,7 @@
 		referrerpolicy="no-referrer"></script>
 
 	{% block app_scripts %}
-	<script async src="static/js/rel/callsign_search.min.js"></script>
+	<script async src="/static/js/rel/callsign_search.min.js"></script>
 	{% endblock app_scripts %}
 	{% block inline_scripts %}
 	{% endblock inline_scripts %}

@@ -132,4 +132,17 @@ def test_a_database_of_an_older_version_gets_the_mfa_column(tmp_path):
     db.close()
     manager = UserManager(path)
     assert manager.get_user_by_username("iu1bow").mfa is False
-    assert manager.set_mfa("iu1bow", True) and manager.get_user_by_username("iu1bow").mfa is True
+    assert manager.enable_mfa("iu1bow", "JBSWY3DPEHPK3PXP", ["h1"]) and manager.get_user_by_username("iu1bow").mfa is True
+    assert manager.totp_state("iu1bow") == ("JBSWY3DPEHPK3PXP", 0)
+
+
+def test_a_flag_without_a_secret_does_not_lock_the_user(tmp_path):
+    import sqlite3
+    path = str(tmp_path / "users.db")
+    manager = UserManager(path)
+    manager.add_user("iu1bow", "a long password 1234", "user")
+    db = sqlite3.connect(path)
+    db.execute("UPDATE users SET mfa = 1 WHERE username = 'iu1bow'")      # as left by a test version
+    db.commit()
+    db.close()
+    assert UserManager(path).get_user_by_username("iu1bow").mfa is False

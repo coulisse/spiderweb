@@ -10,7 +10,7 @@
 </head>
 {% block titles %}
 <h1 class="display-4 text-white">Two-step verification</h1>
-<p class="lead text-light">Confirm that it is you</p>
+<p class="lead text-light">Enter the code</p>
 {% endblock %}
 {% block filters %}
 {% endblock %}
@@ -28,13 +28,16 @@
             </div>
         {% endif %}
     {% endwith %}
-    <form method="POST" action="{{ url_for('login_mfa_start') }}" class="mt-4 p-4 border rounded shadow-sm bg-light">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <p>Your password is right. To finish the login, sign in with the Google account linked to your user.</p>
-        <p class="small text-muted">You have five minutes. <a href="{{ url_for('login') }}">Cancel</a></p>
-        <div class="d-grid">
-            <button type="submit" class="btn btn-primary">Confirm with Google</button>
+    <form method="POST" class="mt-4 p-4 border rounded shadow-sm bg-light">
+        {{ form.hidden_tag() }}
+        <p>Open the authenticator app on your phone and enter the 6-digit code for this site.</p>
+        <div class="mb-3">
+            {{ form.code.label(class="form-label") }}
+            {{ form.code(class="form-control form-control-lg text-center", autocomplete="one-time-code", inputmode="text", autocapitalize="none", spellcheck="false", autofocus=True, maxlength=20) }}
+            <div class="form-text">No phone? Enter one of your recovery codes.</div>
         </div>
+        <p class="small text-muted">You have five minutes. <a href="{{ url_for('login') }}">Cancel</a></p>
+        <div class="d-grid">{{ form.submit(class="btn btn-primary") }}</div>
     </form>
 </div>
 {% endblock %}

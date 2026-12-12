@@ -177,7 +177,13 @@ Off by default, because a spot is public on the cluster. Set `"spot_send_enabled
 
 #### Login with Google
 
-Optional, off by default: users can register and log in with their Google account (the callsign is always asked). It works only with https (or `localhost`) and needs an application created on Google (client id and secret): follow the guide [Login with Google](docs/google-login.md), then add the `google_login` block to the configuration. With it, every user who has a password can turn on, in the *Profile* page, a **two-step verification**: every login needs both: the password and the linked Google account (in either order).
+Optional, off by default: users can register and log in with their Google account (the callsign is always asked). It works only with https (or `localhost`) and needs an application created on Google (client id and secret): follow the guide [Login with Google](docs/google-login.md), then add the `google_login` block to the configuration.
+
+#### Two-step verification
+Every user can turn it on in the *Profile* page (it works with or without Google, also with plain http). The user scans a **QR code** with an authenticator app on the phone (Google Authenticator, Microsoft Authenticator, Aegis, FreeOTP, 2FAS...) and confirms with the first code; the site then shows 8 **recovery codes**, once. From then on, after the password (or after Google) the login asks the 6-digit code of the app, or a recovery code. The QR code is drawn by the site: the secret is never sent to a third party.
+- **Limits.** The wrong codes count like the wrong passwords (the address is blocked after 5), and each user is limited to 10 wrong codes in 15 minutes from any address. A code can be used only once.
+- **Turning it off.** The user needs a code (or a recovery code) and the password. If a user loses the phone and the recovery codes, an administrator turns it off in the users table of the administration page (*2-step* column).
+- **What is stored.** In `local/data/users.db` (readable only by its owner) the secret of the app and the hashes of the recovery codes. Keep the file and its backups private.
 
 #### Sessions and secret keys
 - **Lifetime.** A session lasts `session_hours` hours from the login (default 12, from 1 to 720); then the login is asked again.

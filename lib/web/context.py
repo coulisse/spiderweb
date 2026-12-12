@@ -6,6 +6,7 @@ from flask import render_template, request, current_app
 from lib.config_schema import mask_secrets
 from lib.forms import UserForm
 from lib.settings import PENDING_DAYS
+from lib.login_throttle import LoginThrottle
 from lib.spot_send import SpotLimiter, send_to_cluster
 from lib.web.openapi import build_spec
 
@@ -21,6 +22,7 @@ class AppContext:
         self.background_tasks = background_tasks
         self.user_manager = user_manager
         self.login_throttle = login_throttle
+        self.mfa_throttle = LoginThrottle(max_failures=10)    # wrong codes of each user, from any address
         self.registration_throttle = registration_throttle
         self.spot_limiter = SpotLimiter()
         self.send_spot = send_to_cluster   # replaced by the tests

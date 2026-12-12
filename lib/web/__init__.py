@@ -21,7 +21,7 @@ from lib.login_throttle import LoginThrottle
 from lib.session import SessionInterface
 from lib.settings import google_login_available, google_login_enabled, registration_mode, spot_send_enabled
 from lib.user_manager import UserManager, password_change_required
-from lib.web import admin_routes, api_routes, auth_routes, google_routes, pages_routes, spot_routes
+from lib.web import admin_routes, api_routes, auth_routes, google_routes, mfa_routes, pages_routes, spot_routes
 from lib.web.context import AppContext
 from lib.web.helpers import get_nonce
 from lib.web.security import register_security_headers
@@ -64,6 +64,7 @@ def create_app(logger, config=None, data_manager=None, background_tasks=None, us
 
     auth_routes.register_routes(app, ctx)
     google_routes.register_routes(app, ctx)
+    mfa_routes.register_routes(app, ctx)
     spot_routes.register_routes(app, ctx)
     admin_routes.register_routes(app, ctx)
     pages_routes.register_routes(app, ctx)

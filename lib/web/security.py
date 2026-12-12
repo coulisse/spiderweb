@@ -29,7 +29,8 @@ def register_security_headers(app):
         resp.headers["X-Frame-Options"] = "SAMEORIGIN"
         resp.headers["X-Content-Type-Options"] = "nosniff"
         resp.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
-        resp.headers["Cache-Control"] = "public, no-cache, must-revalidate, max-age=900"
+        # a page can ask for more (the pages with a secret are no-store)
+        resp.headers.setdefault("Cache-Control", "public, no-cache, must-revalidate, max-age=900")
         resp.headers["Pragma"] = "no-cache"
         resp.headers["ETag"] = app.config["VERSION"]
         resp.headers["Content-Security-Policy"] = content_security_policy(

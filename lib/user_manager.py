@@ -37,7 +37,14 @@ CREATE TABLE IF NOT EXISTS users (
     email TEXT,
     source TEXT NOT NULL DEFAULT 'local',
     created_at INTEGER NOT NULL,
-    mfa INTEGER NOT NULL DEFAULT 0
+    mfa INTEGER NOT NULL DEFAULT 0,
+    totp_secret TEXT,
+    totp_step INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS recovery_codes (
+    username TEXT NOT NULL COLLATE NOCASE REFERENCES users(username) ON DELETE CASCADE ON UPDATE CASCADE,
+    code_hash TEXT NOT NULL,
+    PRIMARY KEY (username, code_hash)
 );
 CREATE TABLE IF NOT EXISTS identities (
     provider TEXT NOT NULL,
@@ -61,7 +68,7 @@ class User(UserMixin):
         self.email = email
         self.source = source
         self.created_at = created_at
-        self.mfa = mfa    # two-step verification with the linked Google account at the login with the password
+        self.mfa = mfa    # two-step verification: after the password (or Google) a code of the authenticator app
 
     @property
     def is_active(self):
@@ -104,8 +111,12 @@ class UserManager:
             os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))
         with self._db() as db:
             db.executescript(SCHEMA)
-            if "mfa" not in [column[1] for column in db.execute("PRAGMA table_info(users)")]:
-                db.execute("ALTER TABLE users ADD COLUMN mfa INTEGER NOT NULL DEFAULT 0")   # database of an older version
+            columns = [column[1] for column in db.execute("PRAGMA table_info(users)")]
+            for name, definition in (("mfa", "INTEGER NOT NULL DEFAULT 0"), ("totp_secret", "TEXT"),
+                                     ("totp_step", "INTEGER NOT NULL DEFAULT 0")):
+                if name not in columns:
+                    db.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")    # database of an older version
+            db.execute("UPDATE users SET mfa = 0 WHERE mfa = 1 AND totp_secret IS NULL")   # nothing to check: not a lock
         self._import_legacy_file()
 
     @contextlib.contextmanager
@@ -291,11 +302,47 @@ class UserManager:
             cursor = db.execute("DELETE FROM identities WHERE username = ? AND provider = ?", (username, provider))
         return cursor.rowcount > 0
 
-    def set_mfa(self, username, enabled):
-        """Turn on or off the two-step verification of a user."""
+    def enable_mfa(self, username, secret, recovery_hashes, step=0):
+        """Turn on the two-step verification with the secret of the app; replaces the recovery codes."""
         with self._db() as db:
-            cursor = db.execute("UPDATE users SET mfa = ? WHERE username = ?", (1 if enabled else 0, username))
+            cursor = db.execute("UPDATE users SET mfa = 1, totp_secret = ?, totp_step = ? WHERE username = ?",
+                                (secret, step, username))
+            db.execute("DELETE FROM recovery_codes WHERE username = ?", (username,))
+            db.executemany("INSERT OR IGNORE INTO recovery_codes (username, code_hash) VALUES (?, ?)",
+                           [(username, code_hash) for code_hash in recovery_hashes])
         return cursor.rowcount > 0
+
+    def disable_mfa(self, username):
+        """Turn off the two-step verification: the secret and the recovery codes are deleted."""
+        with self._db() as db:
+            cursor = db.execute("UPDATE users SET mfa = 0, totp_secret = NULL, totp_step = 0 WHERE username = ?",
+                                (username,))
+            db.execute("DELETE FROM recovery_codes WHERE username = ?", (username,))
+        return cursor.rowcount > 0
+
+    def totp_state(self, username):
+        """(secret, last step used) of the user, or (None, 0)."""
+        with self._db() as db:
+            row = db.execute("SELECT totp_secret, totp_step FROM users WHERE username = ?", (username,)).fetchone()
+        return (row["totp_secret"], row["totp_step"]) if row else (None, 0)
+
+    def use_totp_step(self, username, step):
+        """Remember that the code of this step has been used; False if the same or a later one was used already."""
+        with self._db() as db:
+            cursor = db.execute("UPDATE users SET totp_step = ? WHERE username = ? AND totp_step < ?",
+                                (step, username, step))
+        return cursor.rowcount > 0
+
+    def use_recovery_code(self, username, code_hash):
+        """Use a recovery code: it works only once."""
+        with self._db() as db:
+            cursor = db.execute("DELETE FROM recovery_codes WHERE username = ? AND code_hash = ?",
+                                (username, code_hash))
+        return cursor.rowcount > 0
+
+    def recovery_codes_left(self, username):
+        with self._db() as db:
+            return db.execute("SELECT COUNT(*) FROM recovery_codes WHERE username = ?", (username,)).fetchone()[0]
 
     def has_identity(self, username, provider):
         with self._db() as db:

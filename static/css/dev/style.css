@@ -490,3 +490,6 @@ span.search-callsign {
 	color: inherit;
 	opacity: 0.8;
 }
+
+/* QR code of the two-step verification */
+.qr-code { width: 240px; max-width: 100%; height: auto; background: #fff; }

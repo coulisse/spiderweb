@@ -117,7 +117,8 @@
 	{% if google_login_available %}
 	<p>If you register or log in with your Google account, the site receives from Google your Google user id, which links
 		the Google account to your account here, and your email address, which is kept only until an administrator answers
-		your request. The site never receives your Google password. If you turn on the two-step verification, the site only keeps a flag saying so.</p>
+		your request. The site never receives your Google password.</p>
+	<p>If you turn on the two-step verification, the site keeps the secret of your authenticator app and the hashes of your recovery codes, until you turn it off.</p>
 	{% endif %}
 	{% endif %}
 	<h2>Children's Information</h2>

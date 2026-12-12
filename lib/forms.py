@@ -20,9 +20,10 @@ class LoginForm(FlaskForm):
     password = PasswordField('Password', validators=[DataRequired()])
     submit = SubmitField('Login')
 
-class PasswordOnlyForm(FlaskForm):
-    """The password asked after Google, to who has the two-step verification."""
-    password = PasswordField('Password', validators=[DataRequired()])
+class MfaCodeForm(FlaskForm):
+    """The code of the authenticator app (or a recovery code) and, when it is needed, the password."""
+    code = StringField('Code', validators=[DataRequired(), Length(max=20)])
+    password = PasswordField('Password')
     submit = SubmitField('Continue')
 
 

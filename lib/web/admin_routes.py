@@ -97,8 +97,8 @@ def _user_routes(app, ctx):
     @login_required
     @admin_required
     def admin_user_mfa_off(username):
-        """For who has lost the access to the Google account that confirms the login."""
-        if ctx.user_manager.set_mfa(username, False):
+        """For who has lost the phone and the recovery codes."""
+        if ctx.user_manager.disable_mfa(username):
             ctx.logger.info(f"Two-step verification of {username} turned off by {current_user.username}.")
             flash(f'Two-step verification of "{username}" turned off.', 'success')
         else:

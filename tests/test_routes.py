@@ -703,3 +703,12 @@ def test_send_spot_is_in_the_menu_after_the_other_items(client, services):
     right = page.split('<ul class="navbar-nav">')[1].split("</ul>")[0]
     assert "Send spot" in left and left.index("Privacy") < left.index("Send spot")
     assert "Send spot" not in right and "Profile" in right
+
+
+@pytest.mark.parametrize("path", ["/login", "/account", "/account/mfa/setup", "/admin"])
+def test_the_scripts_of_every_page_have_an_absolute_address(client, services, path):
+    """A page in a folder (/account/mfa/setup) would look for 'static/...' in that folder and not find it."""
+    make_user(services, "iu1adm", "admin")
+    login(client, "iu1adm")
+    page = client.get(path, follow_redirects=True).get_data(as_text=True)
+    assert 'src="/static/' in page and 'src="static/' not in page and "href=\"static/" not in page
