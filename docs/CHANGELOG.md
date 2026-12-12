@@ -12,6 +12,7 @@ Release: v2.6
 - a `websdr_url` that is not a text is reported in the administration page instead of causing an error
 - security: after login, redirect only to pages of the site
 - the configuration can be edited with a form in the administration page (all the parameters, the menu with add, remove and reorder); it works with poor `config.json` files without adding keys, keeps the unknown keys and hides the passwords; the JSON editor is still there (tab *Advanced*)
+- accessibility and SEO (Lighthouse, from 89-94 to 100 on almost every page): a `<main>` landmark in every page, names for the selects, `aria-invalid` only on the wrong fields, the rules of the password are always a list, the close link of the callsign list is a button, colors with a contrast of at least 4.5:1 (links, outlined buttons, `code`, badges, rules of the password)
 - the button of the sound for the new spots is in the menu bar of every page (it was only in the spot list, so the menu changed from page to page)
 - the menu bar shows who is logged in (the icon of the person and the username; the full name in the tooltip) and the administration link is a gear icon without words; the login message says the user
 - the menu bar no longer splits its items on two lines (it collapses under 1200 px instead, and the clock appears from 1400 px)

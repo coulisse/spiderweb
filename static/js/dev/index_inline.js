@@ -45,7 +45,7 @@ document.getElementById('MyClockDisplay').addEventListener('load', showTime());
 /* managing Tom Select for selecting DX callsings */
 document.addEventListener('DOMContentLoaded', function () {
 	var dxcallsElement = document.getElementById('dxcalls');
-	new TomSelect(document.getElementById('dxcalls'), {
+	const dxcalls_select = new TomSelect(document.getElementById('dxcalls'), {
 		plugins: {
 			remove_button: {
 				title: 'Remove callsign',
@@ -64,6 +64,12 @@ document.addEventListener('DOMContentLoaded', function () {
 		maxItems: 6,
 		wrap: true
 	});
+	//the link to close the list has no address: it is a button for the browser and for the screen readers
+	const close_link = dxcalls_select.dropdown.querySelector('.dropdown-header-close');
+	if (close_link) {
+		close_link.setAttribute('role', 'button');
+		close_link.setAttribute('aria-label', 'Close the list');
+	}
 });
 
 

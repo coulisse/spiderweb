@@ -692,6 +692,9 @@ def test_the_spot_form_marks_every_wrong_field(client, services):
     assert "at most 20 characters" in page
     page = client.post("/spot", data={"dx_call": "HELLO", "frequency": "14074", "comment": "ok"}).get_data(as_text=True)
     assert page.count('aria-invalid="true"') == 1       # only the callsign is wrong
+    assert 'aria-invalid="None"' not in page            # WTForms writes None as text: it is not a valid value
+    page = client.get("/spot").get_data(as_text=True)
+    assert "aria-invalid" not in page                   # a field that is not wrong has no attribute at all
 
 
 def test_send_spot_is_in_the_menu_after_the_other_items(client, services):
@@ -765,3 +768,39 @@ def test_the_sound_code_is_loaded_with_every_page_not_only_with_the_spot_list():
     assert "function toggle_sound" in common and "function play_beep" in common
     assert "function toggle_sound" not in table and "play_beep()" in table
     assert "function toggle_sound" in open("static/js/rel/common.min.js").read() or "toggle_sound" in open("static/js/rel/common.min.js").read()
+
+
+@pytest.mark.parametrize("path", ["/index.html", "/plots.html", "/login", "/cookies.html", "/privacy.html", "/api.html", "/account"])
+def test_every_page_has_one_main_landmark_with_the_content(client, services, path):
+    """Accessibility (Lighthouse): the screen readers jump to the <main> element."""
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    page = client.get(path, follow_redirects=True).get_data(as_text=True)
+    assert page.count("<main ") == 1 and page.count("</main>") == 1
+    assert page.index("<main ") < page.index('class="ipcs') < page.index("</main>") < page.index("<footer")
+
+
+def test_the_selects_have_a_name_for_the_screen_readers(client, services):
+    make_user(services, "iu1adm", "admin")
+    make_user(services, "iu1abc")
+    login(client, "iu1adm")
+    page = client.get("/admin").get_data(as_text=True)
+    assert 'aria-label="Profile of iu1abc"' in page and 'aria-label="Profile of iu1adm"' in page
+    assert '<select id="dxcalls" aria-label="DX call"' in client.get("/index.html").get_data(as_text=True)
+
+
+def test_the_script_of_the_password_rules_makes_only_lists():
+    """A <li> outside a list is not valid HTML (Lighthouse): the box of the rules is always a <ul>."""
+    for path in ("static/js/dev/password_check.js", "static/js/rel/password_check.min.js"):
+        source = open(path).read()
+        assert "createElement(compact" not in source and 'createElement("div")' not in source
+        assert source.count("createElement('ul')") + source.count('createElement("ul")') >= 2
+
+
+def test_the_colors_with_little_contrast_are_replaced_in_the_style_and_in_its_minified_copy():
+    """Lighthouse: at least 4.5:1 on the light backgrounds. Bootstrap is loaded later, so the selectors are more specific."""
+    for path in ("static/css/dev/style.css", "static/css/rel/style.min.css"):
+        css = open(path).read().replace(" ", "").replace("\n", "").replace("\t", "")
+        for piece in ("html:root{", "--bs-link-color:#0a58ca", "htmlcode{color:#a8296a", ".btn.btn-outline-primary{",
+                      ".badge.bg-secondary{--bs-secondary-rgb:86,94,100", ".password-rule-wait{color:#565e64"):
+            assert piece in css, (path, piece)

@@ -1,7 +1,8 @@
 {% extends "_base.html" %}
 
 <head>
-    {% block title %}
+    {% set wrong = {'aria_invalid': 'true'} %}
+{% block title %}
     <title>DX Cluster from {{ mycallsign }}: Send a spot</title>
     {% endblock %}
     {% block head %}
@@ -35,17 +36,17 @@
             <strong>de {{ spotter }}</strong> is added at the end of your comment.</p>
         <div class="mb-3">
             {{ form.dx_call.label(class="form-label") }}
-            {{ form.dx_call(class="form-control" ~ (" is-invalid" if form.dx_call.errors else ""), aria_invalid="true" if form.dx_call.errors else None, size=16, autocomplete="off", autocapitalize="characters", maxlength=12, required=True) }}
+            {{ form.dx_call(class="form-control" ~ (" is-invalid" if form.dx_call.errors else ""), size=16, autocomplete="off", autocapitalize="characters", maxlength=12, required=True, **(wrong if form.dx_call.errors else {})) }}
             {% for error in form.dx_call.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
         </div>
         <div class="mb-3">
             {{ form.frequency.label(class="form-label") }}
-            {{ form.frequency(class="form-control" ~ (" is-invalid" if form.frequency.errors else ""), aria_invalid="true" if form.frequency.errors else None, size=10, autocomplete="off", inputmode="decimal", placeholder="14074.0", maxlength=9, required=True) }}
+            {{ form.frequency(class="form-control" ~ (" is-invalid" if form.frequency.errors else ""), size=10, autocomplete="off", inputmode="decimal", placeholder="14074.0", maxlength=9, required=True, **(wrong if form.frequency.errors else {})) }}
             {% for error in form.frequency.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
         </div>
         <div class="mb-3">
             {{ form.comment.label(class="form-label") }}
-            {{ form.comment(class="form-control" ~ (" is-invalid" if form.comment.errors else ""), aria_invalid="true" if form.comment.errors else None, size=32, autocomplete="off", maxlength=max_comment, placeholder="FT8 -12 dB") }}
+            {{ form.comment(class="form-control" ~ (" is-invalid" if form.comment.errors else ""), size=32, autocomplete="off", maxlength=max_comment, placeholder="FT8 -12 dB", **(wrong if form.comment.errors else {})) }}
             <div class="form-text">At most {{ max_comment }} characters.</div>
             {% for error in form.comment.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
         </div>

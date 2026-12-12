@@ -96,7 +96,7 @@ function showRules(input, box, rules, compact) {
 
 function attachCheck(input, policy) {
 	const compact = input.dataset.passwordCheck === 'compact';
-	const box = document.createElement(compact ? 'div' : 'ul');
+	const box = document.createElement('ul');
 	box.className = 'password-rules' + (compact ? ' password-rules-compact' : '');
 	box.setAttribute('aria-live', 'polite');
 	box.id = (input.id || 'password-' + Math.random().toString(36).slice(2)) + '-rules';
@@ -119,7 +119,7 @@ function attachConfirm(input) {
 	if (!first) {
 		return;
 	}
-	const box = document.createElement('div');
+	const box = document.createElement('ul');
 	box.className = 'password-rules password-rules-compact';
 	box.setAttribute('aria-live', 'polite');
 	input.insertAdjacentElement('afterend', box);

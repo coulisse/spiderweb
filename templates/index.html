@@ -43,7 +43,7 @@
 	<div class="filters-bar shadow-sm">
 		<div class="filters-search">
 			<label class="filters-label" for="dxcalls">DX call</label>
-			<select id="dxcalls" data-placeholder="Callsign, wildcards * and ?" autocomplete="off" multiple>
+			<select id="dxcalls" aria-label="DX call" data-placeholder="Callsign, wildcards * and ?" autocomplete="off" multiple>
 				{% for item in dx_calls %}
 				<option>{{item}}</option>
 				{% endfor %}

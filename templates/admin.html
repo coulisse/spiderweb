@@ -97,7 +97,7 @@
                                     <form method="POST" action="{{ url_for('admin_update_user_profile', username=user.username) }}" class="flex-grow-1">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                                         <div class="input-group">
-                                            <select name="new_profile_for_{{ user.username }}" class="form-select form-select-sm">
+                                            <select name="new_profile_for_{{ user.username }}" class="form-select form-select-sm" aria-label="Profile of {{ user.username }}">
                                             <!--
                                                 <option value="user" {% if user.profile == 'user' %}selected{% endif %}>Standard User</option>
                                             -->
