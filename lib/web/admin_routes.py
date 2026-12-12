@@ -4,6 +4,7 @@ import json
 from flask import redirect, url_for, flash, request
 from flask_login import login_required, current_user
 
+from lib import config_form
 from lib.config_schema import validate_config, restore_secrets
 from lib.forms import UserForm
 from lib.password_policy import check_password
@@ -122,6 +123,16 @@ def _user_routes(app, ctx):
         return redirect(url_for('admin_dashboard'))
 
 
+def _store_configuration(ctx, new_cfg):
+    """Save a configuration that has been validated and tell the administrator. True if it has been saved."""
+    if ctx.config.save_config(new_cfg):
+        ctx.data_manager._init_data_objects()
+        flash('Configuration updated!', 'success')
+        return True
+    flash('Error saving configuration.', 'error')
+    return False
+
+
 def _save_configuration(ctx, text):
     """Validate and save the configuration written in the administration page."""
     try:
@@ -129,11 +140,8 @@ def _save_configuration(ctx, text):
         errors = validate_config(new_cfg)
         if errors:
             flash('Configuration not saved: ' + '; '.join(errors), 'danger')
-        elif ctx.config.save_config(new_cfg):
-            ctx.data_manager._init_data_objects()
-            flash('Configuration updated!', 'success')
         else:
-            flash('Error saving configuration.', 'error')
+            _store_configuration(ctx, new_cfg)
     except json.JSONDecodeError as e:
         flash(f'Not valid JSON: {e}', 'error')
     except Exception as e:
@@ -146,6 +154,20 @@ def _configuration_routes(app, ctx):
     @admin_required
     def admin_dashboard():
         return ctx.render_admin()
+
+    @app.route('/admin/update_config_form', methods=['POST'])
+    @login_required
+    @admin_required
+    def admin_update_config_form():
+        """The configuration edited with the form: the stored configuration is changed only where the form says."""
+        new_cfg, problems = config_form.apply_form(ctx.cfg or {}, request.form)
+        problems, others = config_form.check(new_cfg, problems)
+        if problems or others:
+            flash('Configuration not saved: fix the fields marked in red.' if problems else
+                  'Configuration not saved: ' + '; '.join(others), 'danger')
+            return ctx.render_admin(request.form, problems, others), 400
+        _store_configuration(ctx, new_cfg)
+        return redirect(url_for('admin_dashboard'))
 
     @app.route('/admin/update_config', methods=['POST'])
     @login_required

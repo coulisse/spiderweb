@@ -3,6 +3,7 @@ import json
 
 from flask import render_template, request, current_app
 
+from lib import config_form
 from lib.config_schema import mask_secrets
 from lib.forms import UserForm
 from lib.settings import PENDING_DAYS
@@ -53,11 +54,19 @@ class AppContext:
         page.update(extra)
         return render_template(template, **page)
 
-    def render_admin(self):
-        """The administration page, with the registrations that wait for an approval."""
+    def render_admin(self, form=None, problems=None, others=None):
+        """The administration page, with the registrations that wait for an approval.
+
+        After a form with errors, the form, its problems and the other errors are shown again."""
         cfg = self.cfg
+        problems = problems or {}
         self.user_manager.purge_pending(PENDING_DAYS * 86400)
         return render_template('admin.html',
+                               config_sections=config_form.sections(cfg or {}, form, problems),
+                               menu_rows=config_form.posted_menu_rows(form) if form is not None else config_form.menu_rows(cfg or {}),
+                               menu_problems={k: v for k, v in problems.items() if k.startswith("menu.")},
+                               config_errors=others or [],
+                               max_menu_rows=config_form.MAX_MENU_ROWS,
                                users=self.user_manager.get_all_users(),
                                add_user_form=UserForm(),
                                registrations=self.user_manager.pending_users(),

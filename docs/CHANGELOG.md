@@ -11,6 +11,7 @@ Release: v2.6
 - the download of the country file (cty) has a time limit, and a failed download no longer replaces the good file
 - a `websdr_url` that is not a text is reported in the administration page instead of causing an error
 - security: after login, redirect only to pages of the site
+- the configuration can be edited with a form in the administration page (all the parameters, the menu with add, remove and reorder); it works with poor `config.json` files without adding keys, keeps the unknown keys and hides the passwords; the JSON editor is still there (tab *Advanced*)
 - two-step verification with an authenticator app (TOTP): the users turn it on in their profile scanning a QR code, with recovery codes; the code is asked after the password or after Google (an administrator can turn it off for a user who has lost the phone)
 - the scripts and the service worker are loaded with absolute addresses: pages in a folder (e.g. `/account/mfa/setup`) did not load them
 - the pages that show a secret are sent with `Cache-Control: no-store`

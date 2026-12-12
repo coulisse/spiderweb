@@ -130,7 +130,7 @@ Spiderweb is configured from the web, with the **administration page**.
 4. Open `/admin`.
 
 From the administration page you can:
-- **edit the configuration**: change the JSON in the *Configuration* box and press *Update*. This creates `local/cfg/config.json`. Keep all the keys of the template: only the JSON syntax is checked;
+- **edit the configuration**, with the **form** (tab *Form*, the default) or with the JSON (tab *Advanced (JSON)*), and press *Update*. Both save `local/cfg/config.json` after the same checks, and the wrong fields are marked in red. The form has the fields of every parameter (site, access and sessions, database, telnet, Google, menu with add, remove and reorder) and works also with a **poor `config.json`** of the previous versions: the keys that are missing are shown with their default value (marked *default*) and are not added to the file unless you change them; the keys that the form does not know are kept as they are. Passwords are hidden: leave them as they are to keep them. The JSON tab is for who prefers the text or has extra keys;
 - **manage the users**: add, delete, change password or profile. Only the *Administrator* profile can use the administration page; the *Standard User* has no additional functions at the moment. Usernames have 4-20 characters: letters, numbers, dot, dash and underscore. Users created by an administrator, or whose password is reset by an administrator, must choose a new password at the first login.
 
 After the login, the menu bar shows the links *Admin* and *Logout*.

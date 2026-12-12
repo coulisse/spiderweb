@@ -149,8 +149,86 @@
             </div>
             {% endif %}
 
+{% macro config_field(item) %}
+{% set field = item.field %}
+{% set invalid = ' is-invalid' if item.problem else '' %}
+<div class="mb-3">
+    {% if field.kind == 'bool' %}
+    <div class="form-check form-switch">
+        <input type="hidden" name="{{ item.name }}" value="0">
+        <input class="form-check-input{{ invalid }}" type="checkbox" role="switch" id="{{ item.name }}" name="{{ item.name }}" value="1"{% if item.value %} checked{% endif %}>
+        <label class="form-check-label" for="{{ item.name }}">{{ field.label }}</label>
+    </div>
+    {% else %}
+    <label class="form-label" for="{{ item.name }}">{{ field.label }}{% if not item.present and field.kind != 'secret' %} <span class="badge text-bg-secondary fw-normal">default</span>{% endif %}</label>
+    {% if field.kind == 'select' %}
+    <select class="form-select{{ invalid }}" id="{{ item.name }}" name="{{ item.name }}">
+        {% for choice in field.choices %}<option value="{{ choice }}"{% if choice == item.value %} selected{% endif %}>{{ choice }}</option>{% endfor %}
+    </select>
+    {% elif field.kind == 'int' or field.kind == 'port' %}
+    <input class="form-control{{ invalid }}" type="number" inputmode="numeric" id="{{ item.name }}" name="{{ item.name }}" value="{{ item.value }}" min="{{ field.minimum }}" max="{{ field.maximum }}" step="1"{% if field.always %} required{% endif %}>
+    {% elif field.kind == 'secret' %}
+    <input class="form-control{{ invalid }}" type="password" id="{{ item.name }}" name="{{ item.name }}" value="{{ item.value }}" autocomplete="new-password" maxlength="{{ field.maxlength }}">
+    {% else %}
+    <input class="form-control{{ invalid }}" type="text" id="{{ item.name }}" name="{{ item.name }}" value="{{ item.value }}" maxlength="{{ field.maxlength }}"{% if field.kind == 'url' %} inputmode="url"{% endif %}{% if field.always %} required{% endif %} autocomplete="off" spellcheck="false">
+    {% endif %}
+    {% endif %}
+    {% if item.problem %}<div class="invalid-feedback d-block">{{ item.problem }}</div>{% endif %}
+    {% if field.help %}<div class="form-text">{{ field.help }}</div>{% endif %}
+</div>
+{% endmacro %}
+{% macro menu_row(n, row, problem) %}
+<div class="menu-row row g-2 align-items-start mb-2" data-menu-row>
+    <input type="hidden" name="menu-{{ n }}-orig" value="{{ row.orig }}">
+    <div class="col-12 col-md-3"><input class="form-control form-control-sm{{ ' is-invalid' if problem }}" type="text" name="menu-{{ n }}-label" value="{{ row.label }}" placeholder="Label" aria-label="Label" maxlength="50"></div>
+    <div class="col-12 col-md-5"><input class="form-control form-control-sm{{ ' is-invalid' if problem }}" type="text" name="menu-{{ n }}-link" value="{{ row.link }}" placeholder="/page.html or https://..." aria-label="Link" maxlength="300" inputmode="url" spellcheck="false"></div>
+    <div class="col-auto pt-1">
+        <input type="hidden" name="menu-{{ n }}-external" value="0">
+        <div class="form-check"><input class="form-check-input" type="checkbox" name="menu-{{ n }}-external" value="1" id="menu-ext-{{ n }}"{% if row.external %} checked{% endif %}><label class="form-check-label small" for="menu-ext-{{ n }}">New tab</label></div>
+    </div>
+    <div class="col-auto btn-group btn-group-sm" role="group" aria-label="Move or remove">
+        <button type="button" class="btn btn-outline-secondary" data-menu-action="up" aria-label="Move up"><i class="bi bi-arrow-up" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-secondary" data-menu-action="down" aria-label="Move down"><i class="bi bi-arrow-down" aria-hidden="true"></i></button>
+        <button type="button" class="btn btn-outline-danger" data-menu-action="remove" aria-label="Remove"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+    </div>
+    {% if problem %}<div class="col-12 invalid-feedback d-block">{{ problem }}</div>{% endif %}
+</div>
+{% endmacro %}
 	    <h2 class="mt-5 mb-3">Configuration</h2>
-            <form method="POST" action="{{ url_for('admin_update_config') }}" class="p-4 border rounded shadow-sm bg-light">
+            <ul class="nav nav-tabs" id="configTabs" role="tablist">
+                <li class="nav-item" role="presentation"><button class="nav-link active" id="cfg-form-tab" data-bs-toggle="tab" data-bs-target="#cfg-form" type="button" role="tab" aria-controls="cfg-form" aria-selected="true">Form</button></li>
+                <li class="nav-item" role="presentation"><button class="nav-link" id="cfg-json-tab" data-bs-toggle="tab" data-bs-target="#cfg-json" type="button" role="tab" aria-controls="cfg-json" aria-selected="false">Advanced (JSON)</button></li>
+            </ul>
+            <div class="tab-content">
+            <div class="tab-pane fade show active" id="cfg-form" role="tabpanel" aria-labelledby="cfg-form-tab" tabindex="0">
+            <form method="POST" action="{{ url_for('admin_update_config_form') }}" id="config-form" class="p-4 border border-top-0 rounded-bottom shadow-sm bg-light">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                <input type="hidden" name="menu_present" value="1">
+                {% if config_errors %}<div class="alert alert-danger">{% for error in config_errors %}<div>{{ error }}</div>{% endfor %}</div>{% endif %}
+                <p class="small text-muted">Only what you change is saved: the other keys of <code>config.json</code> stay as they are, and a setting marked <span class="badge text-bg-secondary fw-normal">default</span> is not in the file until you change it.</p>
+                {% for section in config_sections %}
+                <fieldset class="mb-4">
+                    <legend class="h5 border-bottom pb-1">{{ section.title }}</legend>
+                    {% for item in section.fields %}{{ config_field(item) }}{% endfor %}
+                </fieldset>
+                {% endfor %}
+                <fieldset class="mb-4">
+                    <legend class="h5 border-bottom pb-1">Menu</legend>
+                    <p class="small text-muted">The items of the menu bar, in this order (a row left empty is ignored).</p>
+                    <div id="menu-rows" data-max="{{ max_menu_rows }}">
+                        {% for row in menu_rows %}{{ menu_row(loop.index0, row, menu_problems.get('menu.' ~ loop.index)) }}{% endfor %}
+                    </div>
+                    {% if menu_problems.get('menu') %}<div class="invalid-feedback d-block">{{ menu_problems['menu'] }}</div>{% endif %}
+                    <button type="button" class="btn btn-outline-primary btn-sm" data-menu-action="add">Add an item</button>
+                    <template id="menu-row-template">{{ menu_row('__N__', {'label': '', 'link': '', 'external': False, 'orig': ''}, None) }}</template>
+                </fieldset>
+                <div class="d-grid gap-2">
+                    <button type="submit" class="btn btn-primary">Update</button>
+                </div>
+            </form>
+            </div>
+            <div class="tab-pane fade" id="cfg-json" role="tabpanel" aria-labelledby="cfg-json-tab" tabindex="0">
+            <form method="POST" action="{{ url_for('admin_update_config') }}" class="p-4 border border-top-0 rounded-bottom shadow-sm bg-light">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                 <div class="mb-3">
                     <label for="configurationsTextarea" class="form-label">Edit Configurations</label>
@@ -160,6 +238,8 @@
                     <button type="submit" class="btn btn-primary">Update</button>
                 </div>
             </form>
+            </div>
+            </div>
             <div class="mt-4 d-flex justify-content-between">
                 <p><a href="{{ url_for('spots') }}" class="btn btn-secondary">Back to Home</a></p>
                 <p><a href="{{ url_for('logout') }}" class="btn btn-outline-secondary">Logout</a></p>
