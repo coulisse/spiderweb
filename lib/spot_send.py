@@ -49,24 +49,40 @@ def band_of(frequency, bands):
     return None
 
 
-def build_spot(dx_call, frequency, comment, spotter, bands):
-    """(command, None) for the cluster, or (None, reason why the spot cannot be sent)."""
+FIELDS = ("dx_call", "frequency", "comment")
+
+
+def check_spot(dx_call, frequency, comment, spotter, bands):
+    """(command, {}) for the cluster, or (None, {field: what is wrong}) with every wrong field."""
+    errors = {}
     dx_call = clean_callsign(dx_call)
     if not valid_dx_call(dx_call):
-        return None, "Enter the callsign of the station you heard, for example IU1BOW or 3B8/IU1BOW."
+        errors["dx_call"] = "Enter the callsign of the station you heard, for example IU1BOW or 3B8/IU1BOW."
     text = (frequency or "").strip()
+    khz = None
     if not FREQUENCY.fullmatch(text):
-        return None, "Enter the frequency in kHz, for example 14074 or 7030.5."
-    khz = float(text.replace(",", "."))
-    if band_of(khz, bands) is None:
-        return None, "This frequency is not in an amateur band of this site."
+        errors["frequency"] = "Enter the frequency in kHz, for example 14074 or 7030.5."
+    else:
+        khz = float(text.replace(",", "."))
+        if band_of(khz, bands) is None:
+            errors["frequency"] = "This frequency is not in an amateur band of this site."
     comment = (comment or "").strip()
     if not PRINTABLE.fullmatch(comment):
-        return None, "The comment can have only letters, numbers and the usual punctuation."
-    if len(comment) > max_comment(spotter):
-        return None, f"The comment can have at most {max_comment(spotter)} characters."
+        errors["comment"] = "The comment can have only letters, numbers and the usual punctuation."
+    elif len(comment) > max_comment(spotter):
+        errors["comment"] = f"The comment can have at most {max_comment(spotter)} characters."
+    if errors:
+        return None, errors
     signed = f"{comment} de {spotter}".strip()
-    return f"dx {khz:.1f} {dx_call} {signed}", None
+    return f"dx {khz:.1f} {dx_call} {signed}", {}
+
+
+def build_spot(dx_call, frequency, comment, spotter, bands):
+    """(command, None) for the cluster, or (None, reason why the spot cannot be sent)."""
+    command, errors = check_spot(dx_call, frequency, comment, spotter, bands)
+    if errors:
+        return None, errors[next(field for field in FIELDS if field in errors)]
+    return command, None
 
 
 class SpotLimiter:

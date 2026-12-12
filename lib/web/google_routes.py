@@ -4,6 +4,8 @@ It is optional: without the section google_login of the configuration (or with e
 routes answer 404 and Google is never contacted. The address of return is built from the address the
 visitor is using, so it works with any domain; it must be registered in the Google application.
 """
+import time
+
 import flask
 from flask import render_template, redirect, url_for, flash, request, session, abort
 from flask_login import login_user, login_required, current_user
@@ -13,12 +15,13 @@ from lib.forms import CallsignForm, SetPasswordForm
 from lib.settings import MAX_PENDING, google_login, google_login_enabled, registration_mode
 from lib.user_manager import ACTIVE, PENDING
 from lib.util import is_local_path
-from lib.web.auth_routes import WAITING, CREATED, callsign_problem, new_account_status
+from lib.web.auth_routes import MFA_SESSION, WAITING, CREATED, callsign_problem, logged_in, new_account_status
 
 PROVIDER = "google"
 DISCOVERY = "https://accounts.google.com/.well-known/openid-configuration"
 PENDING_SESSION = "google_registration"   # who has come back from Google and has to enter the callsign
 INTENT = "google_intent"
+MFA_INTENTS = ("mfa_login", "mfa_on", "mfa_off")
 
 
 def _client(ctx):
@@ -38,11 +41,11 @@ def _client(ctx):
     return cached[1].create_client(PROVIDER)
 
 
-def _start(ctx, intent):
+def _start(ctx, intent, **extra):
     """Send the visitor to Google; if Google cannot be reached the login page tells it."""
     session[INTENT] = intent
     try:
-        return _client(ctx).authorize_redirect(_return_address(ctx))
+        return _client(ctx).authorize_redirect(_return_address(ctx), **extra)
     except Exception as e:
         ctx.logger.error(f"Google not reachable: {type(e).__name__}: {e}")
         flash('Google is not reachable now. Try again later.', 'danger')
@@ -129,10 +132,13 @@ def _login_routes(app, ctx):
         except Exception as e:   # state or code not valid, Google not reachable...
             ctx.logger.warning(f"Login with Google failed: {type(e).__name__}")
             flash('The login with Google did not work. Try again.', 'danger')
-            return redirect(url_for('login'))
+            session.pop(MFA_SESSION, None)
+            return redirect(url_for('account' if current_user.is_authenticated else 'login'))
         if identity is None:
             flash('Google did not give a verified email address.', 'danger')
             return redirect(url_for('login'))
+        if intent in MFA_INTENTS:
+            return _mfa_callback(ctx, intent, identity)
         if intent == "link" and current_user.is_authenticated:
             return _link(ctx, identity)
         return _sign_in(ctx, identity, next_page)
@@ -193,7 +199,8 @@ def _account_routes(app, ctx):
         form = SetPasswordForm()
         form.current_username = current_user.username
         return render_template('account.html', linked=linked, has_password=current_user.has_password,
-                               google_enabled=google_login_enabled(ctx.cfg), form=form)
+                               google_enabled=google_login_enabled(ctx.cfg), form=form,
+                               mfa=current_user.mfa)
 
     @app.route('/account/password', methods=['POST'])
     @login_required
@@ -217,12 +224,77 @@ def _account_routes(app, ctx):
     def google_unlink():
         if not current_user.has_password:
             flash('Without a password you could not log in any more: set a password first.', 'danger')
+        elif current_user.mfa:
+            flash('Turn off the two-step verification first: it uses the linked Google account.', 'danger')
         elif ctx.user_manager.unlink_identity(current_user.username, PROVIDER):
             flash('Google account unlinked.', 'success')
         return redirect(url_for('account'))
 
 
+def _pending_user(ctx):
+    """The user who has entered the right password a few minutes ago and has to confirm with Google."""
+    pending = session.get(MFA_SESSION) or {}
+    if not pending or pending.get("until", 0) < time.time():
+        return None
+    user = ctx.user_manager.get_user_by_username(pending.get("user", ""))
+    return user if user and user.is_active and user.mfa else None
+
+
+def _mfa_callback(ctx, intent, identity):
+    """Google has authenticated somebody for the two-step verification: it must be the linked account."""
+    owner = ctx.user_manager.get_user_by_identity(PROVIDER, identity[0])
+    if intent == "mfa_login":
+        pending = _pending_user(ctx)
+        next_page = (session.pop(MFA_SESSION, None) or {}).get("next")   # one attempt for each password
+        if pending is None:
+            flash('The time to confirm with Google is over. Log in again.', 'danger')
+        elif owner is None or owner.username != pending.username:
+            ctx.logger.warning(f"Two-step verification of {pending.username}: wrong Google account.")
+            flash('This is not the Google account linked to your user. Log in again.', 'danger')
+        else:
+            return logged_in(ctx, pending, next_page)
+        return redirect(url_for('login'))
+    if not current_user.is_authenticated or owner is None or owner.username != current_user.username:
+        flash('This is not the Google account linked to your user.', 'danger')
+    else:
+        enabled = intent == "mfa_on"
+        ctx.user_manager.set_mfa(current_user.username, enabled)
+        ctx.logger.info(f"Two-step verification {'on' if enabled else 'off'} for {current_user.username}.")
+        flash('Two-step verification turned on.' if enabled else 'Two-step verification turned off.', 'success')
+    return redirect(url_for('account'))
+
+
+def _mfa_routes(app, ctx):
+    @app.route('/login/mfa')
+    def login_mfa():
+        _enabled_or_404(ctx)
+        if _pending_user(ctx) is None:
+            flash('Log in with your username and password first.', 'info')
+            return redirect(url_for('login'))
+        return render_template('login_mfa.html')
+
+    @app.route('/login/mfa/start', methods=['POST'])
+    def login_mfa_start():
+        _enabled_or_404(ctx)
+        if _pending_user(ctx) is None:
+            return redirect(url_for('login'))
+        return _start(ctx, "mfa_login", prompt="select_account")
+
+    @app.route('/account/mfa/<action>', methods=['POST'])
+    @login_required
+    def account_mfa(action):
+        """Turn on or off the two-step verification: Google must confirm that it is the linked account."""
+        _enabled_or_404(ctx)
+        if action not in ("on", "off"):
+            abort(404)
+        if action == "on" and not (current_user.has_password and ctx.user_manager.has_identity(current_user.username, PROVIDER)):
+            flash('To turn it on you need a password and a linked Google account.', 'danger')
+            return redirect(url_for('account'))
+        return _start(ctx, "mfa_" + action, prompt="select_account")
+
+
 def register_routes(app, ctx):
+    _mfa_routes(app, ctx)
     _login_routes(app, ctx)
     _registration_routes(app, ctx)
     _account_routes(app, ctx)

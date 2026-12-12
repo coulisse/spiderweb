@@ -177,7 +177,7 @@ Off by default, because a spot is public on the cluster. Set `"spot_send_enabled
 
 #### Login with Google
 
-Optional, off by default: users can register and log in with their Google account (the callsign is always asked). It works only with https (or `localhost`) and needs an application created on Google (client id and secret): follow the guide [Login with Google](docs/google-login.md), then add the `google_login` block to the configuration.
+Optional, off by default: users can register and log in with their Google account (the callsign is always asked). It works only with https (or `localhost`) and needs an application created on Google (client id and secret): follow the guide [Login with Google](docs/google-login.md), then add the `google_login` block to the configuration. With it, every user who has a password can turn on, in the *Profile* page, a **two-step verification**: after the password the login is confirmed with the linked Google account.
 
 #### Sessions and secret keys
 - **Lifetime.** A session lasts `session_hours` hours from the login (default 12, from 1 to 720); then the login is asked again.

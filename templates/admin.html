@@ -69,6 +69,7 @@
                             <th>Username</th>
                             <th>Profile</th>
                             <th>Password Change Required</th>
+                            <th>2-step</th>
                             <th>Actions</th>
                         </tr>
                     </thead>
@@ -78,6 +79,12 @@
                             <td>{{ user.username }}</td>
                             <td>{{ user.profile }}</td>
                             <td>{{ 'Yes' if user.must_change_password else 'No' }}</td>
+                            <td>{% if user.mfa %}
+                                <form method="POST" action="{{ url_for('admin_user_mfa_off', username=user.username) }}" class="d-inline">
+                                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+                                    On <button type="submit" class="btn btn-outline-secondary btn-sm py-0">Turn off</button>
+                                </form>
+                                {% else %}Off{% endif %}</td>
                             <td>
                                 <div class="d-flex flex-wrap gap-2 justify-content-center">
                                     <form method="POST" action="{{ url_for('admin_update_user_password', username=user.username) }}" class="flex-grow-1">

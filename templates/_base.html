@@ -75,11 +75,11 @@
 							>{{dict_item["label"]}}<span class="sr-only"></span></a>
 						</li>
 						{% endfor %}
+						{% if current_user.is_authenticated and spot_send_enabled %}<li class="nav-item"><a class="nav-link {% if request.path == '/spot' %} active {% endif %}" href="/spot">Send spot</a></li>{% endif %}
 					</ul>
 					<ul class="navbar-nav">
 						{% if current_user.is_authenticated %}
 						{% if current_user.profile == 'admin' %}<li class="nav-item"><a class="nav-link" href="/admin">Admin</a></li>{% endif %}
-						{% if spot_send_enabled %}<li class="nav-item"><a class="nav-link" href="/spot">Send spot</a></li>{% endif %}
 						<li class="nav-item"><a class="nav-link" href="/account" title="Profile"><i class="bi bi-person-circle" aria-hidden="true"></i> Profile</a></li>
 						<li class="nav-item"><a class="nav-link" href="/logout">Logout</a></li>
 						{% else %}

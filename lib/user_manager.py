@@ -36,7 +36,8 @@ CREATE TABLE IF NOT EXISTS users (
     callsign TEXT,
     email TEXT,
     source TEXT NOT NULL DEFAULT 'local',
-    created_at INTEGER NOT NULL
+    created_at INTEGER NOT NULL,
+    mfa INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS identities (
     provider TEXT NOT NULL,
@@ -49,7 +50,7 @@ CREATE TABLE IF NOT EXISTS identities (
 
 class User(UserMixin):
     def __init__(self, id, username, password_hash, profile, must_change_password=False,
-                 status=ACTIVE, callsign=None, email=None, source="local", created_at=0):
+                 status=ACTIVE, callsign=None, email=None, source="local", created_at=0, mfa=False):
         self.id = id # Corresponds to username for simplicity
         self.username = username
         self.password_hash = password_hash   # None for who logs in only with an external provider
@@ -60,6 +61,7 @@ class User(UserMixin):
         self.email = email
         self.source = source
         self.created_at = created_at
+        self.mfa = mfa    # two-step verification with the linked Google account at the login with the password
 
     @property
     def is_active(self):
@@ -88,7 +90,7 @@ def password_change_required(user, endpoint):
 def _user(row):
     return User(row["username"], row["username"], row["password_hash"], row["profile"],
                 bool(row["must_change_password"]), row["status"], row["callsign"], row["email"],
-                row["source"], row["created_at"])
+                row["source"], row["created_at"], bool(row["mfa"]))
 
 
 class UserManager:
@@ -102,6 +104,8 @@ class UserManager:
             os.close(os.open(self.path, os.O_CREAT | os.O_WRONLY, 0o600))
         with self._db() as db:
             db.executescript(SCHEMA)
+            if "mfa" not in [column[1] for column in db.execute("PRAGMA table_info(users)")]:
+                db.execute("ALTER TABLE users ADD COLUMN mfa INTEGER NOT NULL DEFAULT 0")   # database of an older version
         self._import_legacy_file()
 
     @contextlib.contextmanager
@@ -285,6 +289,12 @@ class UserManager:
     def unlink_identity(self, username, provider):
         with self._db() as db:
             cursor = db.execute("DELETE FROM identities WHERE username = ? AND provider = ?", (username, provider))
+        return cursor.rowcount > 0
+
+    def set_mfa(self, username, enabled):
+        """Turn on or off the two-step verification of a user."""
+        with self._db() as db:
+            cursor = db.execute("UPDATE users SET mfa = ? WHERE username = ?", (1 if enabled else 0, username))
         return cursor.rowcount > 0
 
     def has_identity(self, username, provider):

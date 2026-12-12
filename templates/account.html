@@ -48,6 +48,30 @@
         </form>
         {% endif %}
         {% endif %}
+        {% if linked and (google_enabled or mfa) %}
+        <h2 class="h5 mt-3">Two-step verification</h2>
+        {% if mfa %}
+        <p class="small"><i class="bi bi-shield-check text-success" aria-hidden="true"></i> <strong>On.</strong>
+            After your password, Google confirms that it is you.</p>
+        {% if google_enabled %}
+        <form method="POST" action="{{ url_for('account_mfa', action='off') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-outline-danger btn-sm">Turn off (confirm with Google)</button>
+        </form>
+        {% else %}
+        <p class="small text-danger">It needs the login with Google, which is not active on this site: ask the administrator.</p>
+        {% endif %}
+        {% elif has_password %}
+        <p class="small">Protect your login: after the password you confirm with the linked Google account, so
+            the password alone is not enough.</p>
+        <form method="POST" action="{{ url_for('account_mfa', action='on') }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
+            <button type="submit" class="btn btn-outline-primary btn-sm">Turn on (confirm with Google)</button>
+        </form>
+        {% else %}
+        <p class="small text-muted">Set a password to turn on the two-step verification.</p>
+        {% endif %}
+        {% endif %}
         {% if has_password %}
         <p class="mt-3 mb-0"><a href="{{ url_for('change_password') }}">Change password</a></p>
         {% else %}

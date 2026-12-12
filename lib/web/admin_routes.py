@@ -93,6 +93,18 @@ def _user_routes(app, ctx):
             flash('New password not provided.', 'danger')
         return redirect(url_for('admin_dashboard'))
 
+    @app.route('/admin/user_mfa_off/<username>', methods=['POST'])
+    @login_required
+    @admin_required
+    def admin_user_mfa_off(username):
+        """For who has lost the access to the Google account that confirms the login."""
+        if ctx.user_manager.set_mfa(username, False):
+            ctx.logger.info(f"Two-step verification of {username} turned off by {current_user.username}.")
+            flash(f'Two-step verification of "{username}" turned off.', 'success')
+        else:
+            flash('User not found.', 'danger')
+        return redirect(url_for('admin_dashboard'))
+
     @app.route('/admin/update_user_profile/<username>', methods=['POST'])
     @login_required
     @admin_required

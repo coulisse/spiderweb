@@ -118,3 +118,18 @@ def test_reset_admin_deletes_the_administrators_only(users, tmp_path):
     users.add_user("iu1bow", "A-strong-Passw0rd", "user")
     assert user_manager.reset_admin(str(tmp_path / "users.db")) == ["iu1adm"]
     assert [u.username for u in users.get_all_users()] == ["iu1bow"]
+
+
+def test_a_database_of_an_older_version_gets_the_mfa_column(tmp_path):
+    import sqlite3
+    path = str(tmp_path / "users.db")
+    db = sqlite3.connect(path)
+    db.executescript("""CREATE TABLE users (username TEXT PRIMARY KEY COLLATE NOCASE, profile TEXT NOT NULL,
+        password_hash TEXT, must_change_password INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'active',
+        callsign TEXT, email TEXT, source TEXT NOT NULL DEFAULT 'local', created_at INTEGER NOT NULL);
+        INSERT INTO users (username, profile, created_at) VALUES ('iu1bow', 'user', 1);""")
+    db.commit()
+    db.close()
+    manager = UserManager(path)
+    assert manager.get_user_by_username("iu1bow").mfa is False
+    assert manager.set_mfa("iu1bow", True) and manager.get_user_by_username("iu1bow").mfa is True

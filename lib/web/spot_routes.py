@@ -5,7 +5,7 @@ from flask_login import login_required, current_user
 
 from lib.forms import SpotForm
 from lib.settings import spot_send_enabled
-from lib.spot_send import build_spot, max_comment, spotter_callsign
+from lib.spot_send import check_spot, max_comment, spotter_callsign
 
 
 def _bands(ctx):
@@ -24,9 +24,10 @@ def _telnet_settings(ctx):
 
 def _send(ctx, form, spotter):
     """Check the spot and send it. Return True if the cluster has accepted it."""
-    command, problem = build_spot(form.dx_call.data, form.frequency.data, form.comment.data, spotter, _bands(ctx))
-    if problem:
-        flash(problem, 'danger')
+    command, errors = check_spot(form.dx_call.data, form.frequency.data, form.comment.data, spotter, _bands(ctx))
+    if errors:
+        for name, message in errors.items():      # the wrong fields are marked in the page
+            getattr(form, name).errors = [message]
         return False
     spot = command.split(" ", 3)[1:3]    # frequency and callsign: the same spot is not sent twice in a row
     problem = ctx.spot_limiter.check(current_user.username, tuple(spot))

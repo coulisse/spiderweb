@@ -175,7 +175,8 @@ def test_a_post_without_csrf_token_is_refused(app, services):
 
 ADMIN_POSTS = [("/admin/add_user", {}), ("/admin/delete_user/iu1bow", {}), ("/admin/update_config", {}),
                ("/admin/update_user_password/iu1bow", {}), ("/admin/update_user_profile/iu1bow", {}),
-               ("/admin/registrations/abc/approve", {}), ("/admin/registrations/abc/reject", {})]
+               ("/admin/registrations/abc/approve", {}), ("/admin/registrations/abc/reject", {}),
+               ("/admin/user_mfa_off/iu1bow", {})]
 
 
 @pytest.mark.parametrize("path,data", ADMIN_POSTS)
@@ -678,3 +679,27 @@ def test_every_page_keeps_the_menu_and_the_footer(client, services, path):
     page = client.get(path, follow_redirects=True).get_data(as_text=True)
     assert "Charts &amp; stats" in page or "Charts & stats" in page
     assert "Website unique visits" in page
+
+
+def test_the_spot_form_marks_every_wrong_field(client, services):
+    services["config"].cfg["spot_send_enabled"] = True
+    services["data_manager"].band_frequencies = {"bands": [{"id": "20", "min": 14000.0, "max": 14350.0}]}
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    page = client.post("/spot", data={"dx_call": "HELLO", "frequency": "100", "comment": "x" * 25}).get_data(as_text=True)
+    assert page.count("is-invalid") >= 3 and page.count('aria-invalid="true"') == 3
+    assert "Enter the callsign of the station you heard" in page and "not in an amateur band" in page
+    assert "at most 20 characters" in page
+    page = client.post("/spot", data={"dx_call": "HELLO", "frequency": "14074", "comment": "ok"}).get_data(as_text=True)
+    assert page.count('aria-invalid="true"') == 1       # only the callsign is wrong
+
+
+def test_send_spot_is_in_the_menu_after_the_other_items(client, services):
+    services["config"].cfg["spot_send_enabled"] = True
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    page = client.get("/index.html").get_data(as_text=True)
+    left = page.split('<ul class="navbar-nav me-auto')[1].split("</ul>")[0]
+    right = page.split('<ul class="navbar-nav">')[1].split("</ul>")[0]
+    assert "Send spot" in left and left.index("Privacy") < left.index("Send spot")
+    assert "Send spot" not in right and "Profile" in right
