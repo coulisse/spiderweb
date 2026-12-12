@@ -20,6 +20,12 @@ class LoginForm(FlaskForm):
     password = PasswordField('Password', validators=[DataRequired()])
     submit = SubmitField('Login')
 
+class PasswordOnlyForm(FlaskForm):
+    """The password asked after Google, to who has the two-step verification."""
+    password = PasswordField('Password', validators=[DataRequired()])
+    submit = SubmitField('Continue')
+
+
 class ChangePasswordForm(FlaskForm):
     old_password = PasswordField('Old Password', validators=[DataRequired()])
     new_password = PasswordField('New Password', 

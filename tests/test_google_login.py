@@ -314,8 +314,10 @@ def test_without_google_a_user_with_the_verification_cannot_log_in(client, servi
 def test_the_google_account_cannot_be_unlinked_while_the_verification_is_on(client, services, google):
     mfa_user(services, google)
     services["user_manager"].set_mfa("iu1bow", True)
+    services["user_manager"].set_mfa("iu1bow", False)
     client.get("/auth/google/login")
     client.get("/auth/google/callback")                               # login with Google
+    services["user_manager"].set_mfa("iu1bow", True)
     client.post("/auth/google/unlink")
     assert services["user_manager"].has_identity("iu1bow", "google")
 
@@ -337,3 +339,67 @@ def test_a_normal_user_cannot_turn_it_off_for_others(client, services, google):
     login_as(client, "iu1two", GOOD_PASSWORD)
     client.post("/admin/user_mfa_off/iu1bow")
     assert services["user_manager"].get_user_by_username("iu1bow").mfa
+
+
+# --- login with Google when the two-step verification is on: the password is the second step ---
+
+def google_first(client, google, name="iu1bow"):
+    mfa_user_services = client.application.extensions["spiderweb"].user_manager
+    mfa_user_services.set_mfa(name, True)
+    client.get("/auth/google/login")
+    return client.get("/auth/google/callback")
+
+
+def test_google_alone_is_not_enough_with_the_verification(client, services, google):
+    mfa_user(services, google)
+    response = google_first(client, google)
+    assert response.headers["Location"].endswith("/login/password")
+    assert client.get("/account").status_code == 302                   # not logged in yet
+    assert client.get("/login/password").status_code == 200
+
+
+def test_the_password_completes_the_login_with_google(client, services, google):
+    mfa_user(services, google)
+    google_first(client, google)
+    response = client.post("/login/password", data={"password": GOOD_PASSWORD})
+    assert response.status_code == 302 and response.headers["Location"].endswith("/index.html")
+    assert client.get("/account").status_code == 200
+
+
+def test_a_wrong_password_after_google_does_not_log_in(client, services, google):
+    mfa_user(services, google)
+    google_first(client, google)
+    assert client.post("/login/password", data={"password": "wrong password here"}).status_code == 200
+    assert client.get("/account").status_code == 302
+    assert client.post("/login/password", data={"password": GOOD_PASSWORD}).status_code == 302   # it can try again
+    assert client.get("/account").status_code == 200
+
+
+def test_the_password_after_google_is_limited_like_the_login(client, services, google):
+    mfa_user(services, google)
+    google_first(client, google)
+    for _ in range(10):
+        client.post("/login/password", data={"password": "wrong password here"})
+    assert client.post("/login/password", data={"password": GOOD_PASSWORD}).status_code == 429
+    assert client.get("/account").status_code == 302
+
+
+def test_the_password_page_needs_google_first(client, services, google):
+    assert client.get("/login/password").headers["Location"].endswith("/login")
+    assert client.post("/login/password", data={"password": GOOD_PASSWORD}).headers["Location"].endswith("/login")
+
+
+def test_the_time_to_enter_the_password_is_limited(client, services, google, monkeypatch):
+    import time as real_time
+    mfa_user(services, google)
+    google_first(client, google)
+    later = real_time.time() + 600
+    monkeypatch.setattr("lib.web.google_routes.time.time", lambda: later)
+    assert client.post("/login/password", data={"password": GOOD_PASSWORD}).headers["Location"].endswith("/login")
+    assert client.get("/account").status_code == 302
+
+
+def test_without_the_verification_google_logs_in_at_once(client, services, google):
+    mfa_user(services, google)
+    client.get("/auth/google/login")
+    assert client.get("/auth/google/callback").headers["Location"].endswith("/index.html")

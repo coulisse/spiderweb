@@ -11,7 +11,7 @@ Release: v2.6
 - the download of the country file (cty) has a time limit, and a failed download no longer replaces the good file
 - a `websdr_url` that is not a text is reported in the administration page instead of causing an error
 - security: after login, redirect only to pages of the site
-- the users can turn on a two-step verification in their profile: after the password, the login is confirmed with the linked Google account (an administrator can turn it off for a user who has lost it)
+- the users can turn on a two-step verification in their profile: every login needs the password and the linked Google account, whichever comes first (an administrator can turn it off for a user who has lost it)
 - spot form: every wrong field is marked, and *Send spot* is in the menu after the other items; callsigns with a digit at the end (e.g. IU1BOW2) are accepted
 - new look of the filters of the spot list, usable on phones too: bands and modes are buttons in a toolbar, the active filters are shown and can be removed with a touch, the other filters are in a panel (a sheet from the bottom on phones), and the list is updated at every change, without the *Search* button
 - the logged in users can send spots to the cluster from the web page *Send spot* (off by default, `spot_send_enabled`): checked values, limits for each user and for the site, signed with `de CALLSIGN` in the comment

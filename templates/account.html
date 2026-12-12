@@ -52,7 +52,7 @@
         <h2 class="h5 mt-3">Two-step verification</h2>
         {% if mfa %}
         <p class="small"><i class="bi bi-shield-check text-success" aria-hidden="true"></i> <strong>On.</strong>
-            After your password, Google confirms that it is you.</p>
+            To log in you need your password and your Google account, whichever you start with.</p>
         {% if google_enabled %}
         <form method="POST" action="{{ url_for('account_mfa', action='off') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
@@ -62,8 +62,8 @@
         <p class="small text-danger">It needs the login with Google, which is not active on this site: ask the administrator.</p>
         {% endif %}
         {% elif has_password %}
-        <p class="small">Protect your login: after the password you confirm with the linked Google account, so
-            the password alone is not enough.</p>
+        <p class="small">Protect your login: you will need both your password and the linked Google account,
+            so neither alone is enough.</p>
         <form method="POST" action="{{ url_for('account_mfa', action='on') }}">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
             <button type="submit" class="btn btn-outline-primary btn-sm">Turn on (confirm with Google)</button>

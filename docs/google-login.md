@@ -161,7 +161,8 @@ The same client can be used by several sites (`localhost`, `www`, `test`): each 
 - **Two-step verification (optional).** Who has a password and a linked Google account can turn it on in the *Profile* page.
   From then on, after the right password the user must also sign in with **the same Google account**; a different Google account
   is refused, and the user has five minutes and one attempt for each password. Turning it on or off needs the same confirmation
-  with Google, so a stolen session cannot turn it off. The login *with* Google is not asked twice: Google is already the proof.
+  with Google, so a stolen session cannot turn it off. The login *with* Google asks the **password** after Google (same five
+  minutes, same limit of failed attempts as the login), so there is never a way in with only one of the two.
   The Google account cannot be unlinked while it is on. If a user loses the Google account, an administrator turns the
   verification off from the *Users* table of the administration page. If the login with Google is switched off on the site, the
   users who have the verification cannot log in with the password until it is switched on again or an administrator turns their

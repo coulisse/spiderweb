@@ -11,17 +11,18 @@ from flask import render_template, redirect, url_for, flash, request, session, a
 from flask_login import login_user, login_required, current_user
 
 from lib.callsign import clean_callsign
-from lib.forms import CallsignForm, SetPasswordForm
+from lib.forms import CallsignForm, PasswordOnlyForm, SetPasswordForm
 from lib.settings import MAX_PENDING, google_login, google_login_enabled, registration_mode
 from lib.user_manager import ACTIVE, PENDING
 from lib.util import is_local_path
-from lib.web.auth_routes import MFA_SESSION, WAITING, CREATED, callsign_problem, logged_in, new_account_status
+from lib.web.auth_routes import MFA_SECONDS, MFA_SESSION, WAITING, CREATED, callsign_problem, logged_in, new_account_status
 
 PROVIDER = "google"
 DISCOVERY = "https://accounts.google.com/.well-known/openid-configuration"
 PENDING_SESSION = "google_registration"   # who has come back from Google and has to enter the callsign
 INTENT = "google_intent"
 MFA_INTENTS = ("mfa_login", "mfa_on", "mfa_off")
+PASSWORD_SESSION = "mfa_password_pending"   # who has come back from Google and has the two-step verification
 
 
 def _client(ctx):
@@ -165,6 +166,10 @@ def _sign_in(ctx, identity, next_page):
     if not user.is_active:
         flash('Your registration is waiting for the approval of an administrator.', 'info')
         return redirect(url_for('login'))
+    if user.mfa and user.has_password:
+        # two steps: Google is the first, the password is the second
+        session[PASSWORD_SESSION] = {"user": user.username, "until": time.time() + MFA_SECONDS, "next": next_page}
+        return redirect(url_for('login_password'))
     return _signed_in(ctx, user, next_page)
 
 
@@ -264,7 +269,49 @@ def _mfa_callback(ctx, intent, identity):
     return redirect(url_for('account'))
 
 
+def _password_pending(ctx):
+    """The user who has come back from Google a few minutes ago and has to enter the password."""
+    pending = session.get(PASSWORD_SESSION) or {}
+    if not pending or pending.get("until", 0) < time.time():
+        return None
+    user = ctx.user_manager.get_user_by_username(pending.get("user", ""))
+    return user if user and user.is_active and user.mfa and user.has_password else None
+
+
+def _password_step(ctx, user, form):
+    """Check the password of the second step; return the response, or None to ask it again."""
+    client = request.remote_addr
+    wait = ctx.login_throttle.retry_after(client)
+    if wait:
+        flash(f'Too many failed attempts. Try again in {-(-wait // 60)} minute(s).', 'danger')
+        return render_template('login_password.html', form=form), 429
+    if ctx.user_manager.verify_user(user.username, form.password.data):
+        ctx.login_throttle.success(client)
+        next_page = (session.pop(PASSWORD_SESSION, None) or {}).get("next")
+        return logged_in(ctx, user, next_page)
+    ctx.login_throttle.failure(client)
+    ctx.logger.warning(f"Two-step verification of {user.username}: wrong password after Google.")
+    flash('The password is not right.', 'danger')
+    return None
+
+
 def _mfa_routes(app, ctx):
+    @app.route('/login/password', methods=['GET', 'POST'])
+    def login_password():
+        """Second step of who logs in with Google and has the two-step verification: the password."""
+        _enabled_or_404(ctx)
+        user = _password_pending(ctx)
+        if user is None:
+            session.pop(PASSWORD_SESSION, None)
+            flash('Log in with Google first.', 'info')
+            return redirect(url_for('login'))
+        form = PasswordOnlyForm()
+        if form.validate_on_submit():
+            response = _password_step(ctx, user, form)
+            if response is not None:
+                return response
+        return render_template('login_password.html', form=form)
+
     @app.route('/login/mfa')
     def login_mfa():
         _enabled_or_404(ctx)
