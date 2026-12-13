@@ -144,6 +144,11 @@ def test_the_login_page_is_never_kept_in_a_cache(client):
     assert "no-store" not in client.get("/").headers["Cache-Control"]
 
 
+def test_the_footer_shows_the_version_of_the_version_file(client):
+    version = open("static/version.txt").read().strip()
+    assert f'<span id="version">{version}</span>' in client.get("/").get_data(as_text=True)
+
+
 def test_a_page_without_nonce_has_no_empty_nonce_in_the_policy():
     from lib.web.security import content_security_policy
     assert "nonce-" not in content_security_policy("")
