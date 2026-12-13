@@ -2,6 +2,10 @@
 from flask import request, g
 
 CDN = "cdnjs.cloudflare.com cdn.jsdelivr.net"
+# Sign-in providers: the link of the account is a POST that the server answers with a redirect to the provider,
+# and form-action applies to the redirect too. One entry for every provider.
+OAUTH_FORM_HOSTS = ("https://accounts.google.com",      # Google
+                    "https://login.microsoftonline.com")  # Microsoft
 # pages whose charts need inline styles
 INLINE_STYLE_ENDPOINTS = ('plots', 'get_heatmap_data', 'get_dx_spots_per_month', 'get_dx_spots_trend',
                           'get_dx_hour_band', 'get_world_dx_spots_live')
@@ -15,7 +19,8 @@ def content_security_policy(nonce, inline_styles=False):
             "object-src 'none';base-uri 'self';"
             f"connect-src 'self' {CDN} sidc.be prop.kc2g.com www.hamqsl.com;"
             "font-src 'self' cdn.jsdelivr.net;"
-            "frame-src 'self';frame-ancestors 'none';form-action 'self';"
+            "frame-src 'self';frame-ancestors 'none';"
+            f"form-action 'self' {' '.join(OAUTH_FORM_HOSTS)};"
             f"img-src 'self' data: cdnjs.cloudflare.com sidc.be prop.kc2g.com;"
             "manifest-src 'self';media-src 'self';worker-src 'self';"
             "report-uri /csp-reports;")

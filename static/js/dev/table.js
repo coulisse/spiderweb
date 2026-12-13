@@ -279,6 +279,9 @@ class table_builder {
 			});
 
 			this.first_time = false;
+
+			//the rows are in: the space reserved by the css is no more needed
+			document.querySelector('.spots-wrap')?.classList.remove('loading');
 		}
 	}
 } //end class

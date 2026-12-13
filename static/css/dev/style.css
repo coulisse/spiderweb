@@ -72,6 +72,29 @@ span.search-callsign {
 	margin-top: 10px;
 }
 
+/* Space reserved for the spots table, so the footer does not jump when the rows arrive (CLS).
+   The height of the rows is fixed; --spot-head is the header, 50 are the rows asked to the server. */
+.spots-wrap {
+	--spot-head: 26px;
+	--spot-row: 27px;
+}
+
+@media screen and (min-width: 769px) {
+	.spots-wrap {
+		--spot-head: 33px;
+		--spot-row: 33px;
+	}
+}
+
+#spotsTable tbody tr {
+	height: var(--spot-row);
+}
+
+/* removed by table.js after the first load of the spots */
+.spots-wrap.loading {
+	min-height: calc(var(--spot-head) + 10px + 50 * var(--spot-row));
+}
+
 /* Chart & stats */
 
 #dashboard {
