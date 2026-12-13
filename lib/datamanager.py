@@ -1,4 +1,5 @@
 import json
+import threading
 
 import lib.constants as CONST
 from lib.spotmode import spot_mode, exclusive_modes
@@ -25,8 +26,16 @@ class DataManager:
         self.geo_graph_wdsl = None
         self.visits = self._load_visits()
         self.adxo_events = None
+        self._init_reload_state()
 
         self._init_data_objects()
+
+    def _init_reload_state(self):
+        """The state of the reload of the data objects that runs in the background."""
+        self._reload_lock = threading.Lock()
+        self._reload_again = False
+        self.reloading = False
+        self.reload_error = None
 
     def _load_visits(self):
         """Loads visit data from file."""
@@ -46,36 +55,75 @@ class DataManager:
             json.dump(self.visits, json_file)
         self.logger.info(f'Visits saved to: {CONST.VISITS_FILE}')
 
-    def _init_data_objects(self):
-        """Initializes various data objects and managers."""
-        self.logger.info("Initializing data objects...")
-
+    def _build_data_objects(self):
+        """Builds the data objects, without touching the ones in use. It is slow: the providers ask the database."""
         with open(CONST.BANDS) as json_bands:
-            self.band_frequencies = json.load(json_bands)
+            band_frequencies = json.load(json_bands)
 
         with open(CONST.MODES) as json_modes:
-            self.modes_frequencies = exclusive_modes(json.load(json_modes))
+            modes_frequencies = exclusive_modes(json.load(json_modes))
 
         with open(CONST.CONTINENTS) as json_continents:
-            self.continents_cq = json.load(json_continents)
+            continents_cq = json.load(json_continents)
 
-        self.pfxt = prefix_table(CONST.CTY_DATA, CONST.COUNTRIES)
+        pfxt = prefix_table(CONST.CTY_DATA, CONST.COUNTRIES)
+        qm = query_manager(self.config.cfg)
 
-        if self.qm is not None:
+        return {
+            "band_frequencies": band_frequencies,
+            "modes_frequencies": modes_frequencies,
+            "continents_cq": continents_cq,
+            "pfxt": pfxt,
+            "qm": qm,
+            "heatmap_cbp": ContinentsBandsProvider(self.logger, qm, continents_cq, band_frequencies),
+            "bar_graph_spm": SpotsPerMounthProvider(self.logger, qm),
+            "line_graph_st": SpotsTrend(self.logger, qm),
+            "bubble_graph_hb": HourBand(self.logger, qm, band_frequencies),
+            "geo_graph_wdsl": WorldDxSpotsLive(self.logger, qm, pfxt),
+        }
+
+    def _init_data_objects(self):
+        """Initializes various data objects and managers: the new ones replace the old ones when all are ready."""
+        self.logger.info("Initializing data objects...")
+        new = self._build_data_objects()
+        old_qm = self.qm
+        for name, value in new.items():
+            setattr(self, name, value)
+        if old_qm is not None:
             try:
-                self.qm.close()
+                old_qm.close()
                 self.logger.info("Existing query_manager instance closed.")
             except Exception as e:
                 self.logger.warning(f"Failed to gracefully close existing query_manager: {e}")
-                del self.qm
-        self.qm = query_manager(self.config.cfg)
-
-        self.heatmap_cbp = ContinentsBandsProvider(self.logger, self.qm, self.continents_cq, self.band_frequencies)
-        self.bar_graph_spm = SpotsPerMounthProvider(self.logger, self.qm)
-        self.line_graph_st = SpotsTrend(self.logger, self.qm)
-        self.bubble_graph_hb = HourBand(self.logger, self.qm, self.band_frequencies)
-        self.geo_graph_wdsl = WorldDxSpotsLive(self.logger, self.qm, self.pfxt)
         self.logger.info("Data objects initialized.")
+
+    def reload_in_background(self):
+        """Initializes the data objects again in a thread, so that who asks does not wait.
+
+        Meanwhile the site uses the previous objects, which are replaced when the new ones are ready; if the new ones
+        cannot be built the previous ones stay and `reload_error` says why. A request made while it is running makes it
+        run once more at the end, to use the latest configuration."""
+        with self._reload_lock:
+            if self.reloading:
+                self._reload_again = True
+                return
+            self.reloading = True
+            self.reload_error = None
+        threading.Thread(target=self._reload_loop, name="reload-data-objects", daemon=True).start()
+
+    def _reload_loop(self):
+        while True:
+            try:
+                self._init_data_objects()
+                self.reload_error = None
+            except Exception as e:
+                self.logger.error(f"Data objects not reloaded, the previous ones stay: {e}")
+                self.reload_error = str(e)
+            with self._reload_lock:
+                if not self._reload_again:
+                    self.reloading = False
+                    return
+                self._reload_again = False
 
     def spotquery(self, parameters):
         """Executes a spot query based on provided parameters."""

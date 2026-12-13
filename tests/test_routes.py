@@ -48,7 +48,10 @@ class FakeData:
         FakeData.spotted = parameters
         return [{"dx": "IU1BOW"}]
 
-    def _init_data_objects(self):
+    reloading = False
+    reload_error = None
+
+    def reload_in_background(self):
         self.reinitialised = True
 
 

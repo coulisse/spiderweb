@@ -72,3 +72,41 @@ document.addEventListener('DOMContentLoaded', function() {
         wrong.scrollIntoView({block: 'center'});
     }
 });
+
+
+// After a change of the configuration the data are updated in the background (it can take minutes):
+// the banner is shown until the server says it is done
+document.addEventListener('DOMContentLoaded', function() {
+    const banner = document.getElementById('reload-banner');
+    if (!banner) {
+        return;
+    }
+    let shown = false;
+
+    function done(error) {
+        document.getElementById('reload-spinner').classList.add('d-none');
+        banner.classList.remove('alert-info');
+        banner.classList.add(error ? 'alert-danger' : 'alert-success');
+        document.getElementById('reload-text').textContent = error
+            ? 'The data were not updated, the previous ones are still in use: ' + error
+            : 'Data updated.';
+    }
+
+    function check() {
+        fetch(banner.dataset.url, { credentials: 'same-origin', cache: 'no-cache' })
+            .then(response => response.json())
+            .then(status => {
+                if (status.busy) {
+                    shown = true;
+                    banner.classList.remove('d-none');
+                    setTimeout(check, 3000);
+                } else if (shown || status.error) {
+                    banner.classList.remove('d-none');
+                    done(status.error);
+                }
+            })
+            .catch(() => setTimeout(check, 5000));    // the site is busy or restarting: wait and ask again
+    }
+
+    check();
+});

@@ -32,6 +32,11 @@
                 {% endif %}
             {% endwith %}
 
+            <div id="reload-banner" class="alert alert-info d-none" role="status" data-url="{{ url_for('admin_reload_status') }}">
+                <span id="reload-spinner" class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+                <span id="reload-text">Updating the data after the change of the configuration. It can take a few minutes: you can wait here or go on, the site keeps working with the previous data.</span>
+            </div>
+
             <h2 class="mt-5 mb-3">Add New User</h2>
             <form method="POST" action="{{ url_for('admin_add_user') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />

@@ -1,7 +1,7 @@
 """Administration: users, registration requests, configuration."""
 import json
 
-from flask import redirect, url_for, flash, request
+from flask import redirect, url_for, flash, request, jsonify
 from flask_login import login_required, current_user
 
 from lib import config_form
@@ -126,8 +126,9 @@ def _user_routes(app, ctx):
 def _store_configuration(ctx, new_cfg):
     """Save a configuration that has been validated and tell the administrator. True if it has been saved."""
     if ctx.config.save_config(new_cfg):
-        ctx.data_manager._init_data_objects()
-        flash('Configuration updated!', 'success')
+        ctx.data_manager.reload_in_background()      # slow: the page does not wait for it
+        flash('Configuration saved. The data are being updated: it can take a few minutes, '
+              'meanwhile the site uses the previous ones.', 'success')
         return True
     flash('Error saving configuration.', 'error')
     return False
@@ -154,6 +155,14 @@ def _configuration_routes(app, ctx):
     @admin_required
     def admin_dashboard():
         return ctx.render_admin()
+
+    @app.route('/admin/reload_status', methods=['GET'])
+    @login_required
+    @admin_required
+    def admin_reload_status():
+        """Used by the administration page to say if the data are still being updated after a change of the configuration."""
+        data = ctx.data_manager
+        return jsonify(busy=bool(data.reloading), error=data.reload_error)
 
     @app.route('/admin/update_config_form', methods=['POST'])
     @login_required

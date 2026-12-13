@@ -376,6 +376,18 @@ def test_posting_the_form_changes_the_configuration(client, services):
     assert services["data_manager"].reinitialised is True
 
 
+def test_the_administrator_can_ask_if_the_data_are_still_being_updated(client, services):
+    admin(client, services)
+    assert client.get("/admin/reload_status").get_json() == {"busy": False, "error": None}
+    services["data_manager"].reloading = True
+    assert client.get("/admin/reload_status").get_json()["busy"] is True
+    assert b'id="reload-banner"' in client.get("/admin").data
+
+
+def test_the_status_of_the_reload_is_for_the_administrator_only(client, services):
+    assert client.get("/admin/reload_status").status_code in (302, 401)
+
+
 def test_a_wrong_form_is_not_saved_and_is_shown_again_with_the_errors(client, services):
     services["config"].cfg = copy.deepcopy(RICH)
     admin(client, services)
