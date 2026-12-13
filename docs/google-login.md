@@ -1,6 +1,6 @@
 # Login with Google: creating the application on Google
 
-> **Status.** Available from v2.6. This guide prepares the Google side: at the end you have a *client id* and a
+> **Status.** Available from v3.0. This guide prepares the Google side: at the end you have a *client id* and a
 > *client secret* to put in the configuration (the `google_login` block, see the end of this page).
 
 Spiderweb uses the standard *OpenID Connect* login: the visitor is sent to Google, proves who they are there,

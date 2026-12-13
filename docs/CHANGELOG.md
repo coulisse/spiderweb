@@ -1,11 +1,20 @@
 ### Change log
-Date: 08/12/2026                    
-Release: v2.6
+Date: 13/12/2026                    
+Release: v3.0
 
-**NOTE**
-- without Docker this version needs [uv](https://docs.astral.sh/uv/) and Python 3.12 or newer
+This is a major release: the installation, the configuration and the login changed. The version 2.6 was never published, its changes are in this one.
+
+**HOW TO UPGRADE FROM 2.5.8**
+- the dependencies are managed only with [uv](https://docs.astral.sh/uv/) (Python 3.12 or newer): `requirements.txt` has been removed and `pip` is no longer supported. Install uv, then run `uv sync --locked --no-dev` in the main folder; a virtual environment made by Anaconda or `pip` is not used any more
+- the application runs from the new virtual environment (`.venv/bin/python wsgi.py`): update the service (systemd, supervisor, nohup scripts) accordingly
 - existing installations keep their own `local/cfg` files: to get the country fixes, copy `cfg/country.json` over `local/cfg/country.json`
+- the users move from `users.txt` to the SQLite database `local/data/users.db`: it is imported at the first start. The initial administrator password has to be changed before using the administration page
+- everybody has to log in again once after the update (the secret keys of the sessions are new and the logins expire after `session_hours`)
+- behind a reverse proxy (nginx, Cloudflare...) set `proxy_hops` (usually `1`): without it the application thinks the site is on plain http, so the button *Continue with Google* is not shown and the addresses of the visitors are the ones of the proxy. In nginx send the `Host` header once (`include proxy_params;` already sets it: do not repeat `proxy_set_header Host $host;`, or the host is written twice)
+- to use the login with Google see [docs/google-login.md](google-login.md): it is off by default; write the *Return address* (`https://your.site/auth/google/callback`) in the configuration and the same address in the Google console
+- saving the configuration no longer waits for the data to be updated: the page answers at once and a banner tells when the data are ready (it can take a few minutes with a large database); in the meantime the site keeps showing the previous data
 
+**CHANGES**
 - security: spot queries use bound parameters, preventing SQL injection
 - security: the queries of the charts too use bound parameters; the values of `bands.json` and `continents.json` are never written in the SQL, and they must be numbers where numbers are expected
 - the download of the country file (cty) has a time limit, and a failed download no longer replaces the good file
@@ -18,7 +27,9 @@ Release: v2.6
 - the menu bar no longer splits its items on two lines (it collapses under 1200 px instead, and the clock appears from 1400 px)
 - two-step verification with an authenticator app (TOTP): the users turn it on in their profile scanning a QR code, with recovery codes; the code is asked after the password or after Google (an administrator can turn it off for a user who has lost the phone)
 - the scripts and the service worker are loaded with absolute addresses: pages in a folder (e.g. `/account/mfa/setup`) did not load them
-- the pages that show a secret are sent with `Cache-Control: no-store`
+- the pages that show a secret, and the login, registration and change password pages, are sent with `Cache-Control: no-store`
+- the content security policy lets the login with Google redirect from the account page, and no longer has an empty `nonce` on the pages without scripts
+- the spot list reserves the space of its 50 rows while loading, and the icons keep their box until their font is loaded: the page below no longer moves (Lighthouse *Cumulative Layout Shift*); the font of the icons is requested at once
 - spot form: every wrong field is marked, and *Send spot* is in the menu after the other items; callsigns with a digit at the end (e.g. IU1BOW2) are accepted
 - new look of the filters of the spot list, usable on phones too: bands and modes are buttons in a toolbar, the active filters are shown and can be removed with a touch, the other filters are in a panel (a sheet from the bottom on phones), and the list is updated at every change, without the *Search* button
 - the logged in users can send spots to the cluster from the web page *Send spot* (off by default, `spot_send_enabled`): checked values, limits for each user and for the site, signed with `de CALLSIGN` in the comment
