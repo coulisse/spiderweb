@@ -139,6 +139,17 @@ def test_charts_page_may_use_inline_styles(client):
     assert "unsafe-inline" in client.get("/plots.html").headers["Content-Security-Policy"]
 
 
+def test_the_login_page_is_never_kept_in_a_cache(client):
+    assert client.get("/login").headers["Cache-Control"] == "no-store"
+    assert "no-store" not in client.get("/").headers["Cache-Control"]
+
+
+def test_a_page_without_nonce_has_no_empty_nonce_in_the_policy():
+    from lib.web.security import content_security_policy
+    assert "nonce-" not in content_security_policy("")
+    assert "'nonce-abc'" in content_security_policy("abc")
+
+
 def test_sitemap_does_not_list_private_pages(client):
     body = client.get("/sitemap.xml").get_data(as_text=True)
     assert "/index.html" in body

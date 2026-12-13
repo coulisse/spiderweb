@@ -6,6 +6,15 @@
 
 }
 
+/* the icons keep their box before the font arrives, so the page below does not move (CLS) */
+.bi::before,
+[class^="bi-"]::before,
+[class*=" bi-"]::before {
+	display: inline-block;
+	width: 1em;
+	height: 1em;
+}
+
 .badge-responsive {
 	width: 70px;
 }
