@@ -420,6 +420,38 @@ span.search-callsign {
 
 	.filters-group {
 		flex: 1 1 100%;
+		position: relative;
+	}
+
+	/* bands and modes: one row each, that scrolls sideways; the right edge fades to show that there is more */
+	.filters-group .chips {
+		flex-wrap: nowrap;
+		overflow-x: auto;
+		padding-right: 1.5rem;
+		scrollbar-width: none;
+		-webkit-mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+		mask-image: linear-gradient(to right, #000 calc(100% - 1.5rem), transparent);
+	}
+
+	.filters-group .chips::-webkit-scrollbar {
+		display: none;
+	}
+
+	.filters-group .chip {
+		flex: 0 0 auto;
+	}
+
+	/* the titles Band and Mode are only for the screen readers */
+	.filters-group > .filters-label {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		margin: -1px;
+		padding: 0;
+		overflow: hidden;
+		clip: rect(0, 0, 0, 0);
+		white-space: nowrap;
+		border: 0;
 	}
 
 	/* on phones the search box and the button of the panel share the first row */

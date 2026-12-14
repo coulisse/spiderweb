@@ -139,8 +139,9 @@ class table_builder {
 		}
 
 		//Listen to the spot on a WebSDR (idea from the wifi75/spiderweb fork)
+		let a_sdr = null;
 		if (typeof websdr_url === 'string' && websdr_url !== '') {
-			const a_sdr = document.createElement('a');
+			a_sdr = document.createElement('a');
 			a_sdr.href = websdr_url.replace('{freq}', Math.round(line.freq * 10) / 10).replace('{mode}', websdr_mode(line));
 			a_sdr.target = 'websdr';
 			a_sdr.rel = 'noopener';
@@ -149,12 +150,15 @@ class table_builder {
 			const i_sdr = document.createElement('i');
 			i_sdr.className = 'bi-headphones ms-1';
 			a_sdr.appendChild(i_sdr);
-			span_qrzdx.appendChild(a_sdr);
 		}
 
+		//the icons come first: the search on QRZ, the WebSDR, then the callsign
 		const td_qrzdx = document.createElement('td');
 		a_qrzdx.appendChild(i_qrzdx);
 		td_qrzdx.appendChild(a_qrzdx);
+		if (a_sdr !== null) {
+			td_qrzdx.appendChild(a_sdr);
+		}
 		td_qrzdx.append(span_qrzdx);
 		row.appendChild(td_qrzdx);
 
