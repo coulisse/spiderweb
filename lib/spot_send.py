@@ -10,9 +10,9 @@ import threading
 import time
 
 from lib.callsign import clean_callsign, valid_callsign
-from lib.dxtelnet import send_command
+from lib.dxtelnet import PASSWORD_REFUSED, ClusterLoginError, send_command, send_command_as_user
 
-MAX_COMMENT = 30          # a spot line has room for about 30 characters of comment: the callsign of the user takes part of it
+MAX_COMMENT = 30          # a spot line has room for about 30 characters of comment
 REPLY_LIMIT = 200         # characters of the answer of the cluster shown to the user
 TIMEOUT = 15              # seconds for the whole operation
 # [prefix/]prefix + digit + suffix of 1-4 characters with at least one letter [/portable]:
@@ -20,6 +20,7 @@ TIMEOUT = 15              # seconds for the whole operation
 DX_CALL = re.compile(r"(?:[A-Z0-9]{1,4}/)?[A-Z0-9]{1,3}[0-9](?=[A-Z0-9]*[A-Z])[A-Z0-9]{1,4}(?:/[A-Z0-9]{1,4})?")
 FREQUENCY = re.compile(r"[0-9]{3,6}(?:[.,][0-9]{1,2})?")
 PRINTABLE = re.compile(r"[ -~]*")
+CLUSTER_PASSWORD = re.compile(r"[!-~]{1,50}")     # printable ASCII, no spaces: it goes on one line to the cluster
 REFUSED = re.compile(r"sorry|error|invalid|not allowed|must be|unknown|refused|illegal", re.IGNORECASE)
 
 
@@ -30,11 +31,6 @@ def spotter_callsign(user):
         if valid_callsign(callsign):
             return callsign
     return None
-
-
-def max_comment(spotter):
-    """Characters left to the user for the comment: ' de CALL' is added to it."""
-    return max(0, MAX_COMMENT - len(" de ") - len(spotter))
 
 
 def valid_dx_call(value):
@@ -52,7 +48,7 @@ def band_of(frequency, bands):
 FIELDS = ("dx_call", "frequency", "comment")
 
 
-def check_spot(dx_call, frequency, comment, spotter, bands):
+def check_spot(dx_call, frequency, comment, bands):
     """(command, {}) for the cluster, or (None, {field: what is wrong}) with every wrong field."""
     errors = {}
     dx_call = clean_callsign(dx_call)
@@ -69,17 +65,16 @@ def check_spot(dx_call, frequency, comment, spotter, bands):
     comment = (comment or "").strip()
     if not PRINTABLE.fullmatch(comment):
         errors["comment"] = "The comment can have only letters, numbers and the usual punctuation."
-    elif len(comment) > max_comment(spotter):
-        errors["comment"] = f"The comment can have at most {max_comment(spotter)} characters."
+    elif len(comment) > MAX_COMMENT:
+        errors["comment"] = f"The comment can have at most {MAX_COMMENT} characters."
     if errors:
         return None, errors
-    signed = f"{comment} de {spotter}".strip()
-    return f"dx {khz:.1f} {dx_call} {signed}", {}
+    return f"dx {khz:.1f} {dx_call} {comment}".strip(), {}
 
 
-def build_spot(dx_call, frequency, comment, spotter, bands):
+def build_spot(dx_call, frequency, comment, bands):
     """(command, None) for the cluster, or (None, reason why the spot cannot be sent)."""
-    command, errors = check_spot(dx_call, frequency, comment, spotter, bands)
+    command, errors = check_spot(dx_call, frequency, comment, bands)
     if errors:
         return None, errors[next(field for field in FIELDS if field in errors)]
     return command, None
@@ -125,10 +120,35 @@ class SpotLimiter:
             self._recent[spot] = now
 
 
-def send_to_cluster(telnet, command):
-    """Send the command with the telnet login of the node. Return (accepted, text of the answer)."""
-    reply = asyncio.run(asyncio.wait_for(
-        send_command(telnet["telnet_host"], telnet["telnet_port"], telnet["telnet_user"],
-                     telnet.get("telnet_password") or None, command), timeout=TIMEOUT))
+def check_cluster_password(password):
+    """Why the password cannot be sent to the cluster, or None. A line break would add a command to the line."""
+    if not CLUSTER_PASSWORD.fullmatch(password):
+        return "The password can have up to 50 letters, numbers and punctuation marks, without spaces."
+    return None
+
+
+def login_problem(text):
+    """What to tell the user when the cluster did not let them in."""
+    low = text.lower()
+    if "another port" in low:
+        return "You are already connected to the cluster with your callsign. Close that connection and try again."
+    if "password" in low:
+        return text
+    return f"The cluster did not let you in: {text}"
+
+
+def send_to_cluster(telnet, command, login=None):
+    """Send the command to the cluster. login is None for the telnet login of the node, or (callsign, password)
+    for the login of the user (the password is None if the cluster does not ask it).
+    Return (accepted, text of the answer)."""
+    host, port = telnet["telnet_host"], telnet["telnet_port"]
+    if login is None:
+        work = send_command(host, port, telnet["telnet_user"], telnet.get("telnet_password") or None, command)
+    else:
+        work = send_command_as_user(host, port, login[0], login[1], command)
+    try:
+        reply = asyncio.run(asyncio.wait_for(work, timeout=TIMEOUT))
+    except ClusterLoginError as e:
+        return False, login_problem(str(e))
     reply = " ".join(reply.split())[:REPLY_LIMIT]
     return not REFUSED.search(reply), reply

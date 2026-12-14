@@ -4,8 +4,8 @@ from flask import render_template, redirect, url_for, flash
 from flask_login import login_required, current_user
 
 from lib.forms import SpotForm
-from lib.settings import spot_send_enabled
-from lib.spot_send import check_spot, max_comment, spotter_callsign
+from lib.settings import spot_send_as_user, spot_send_enabled
+from lib.spot_send import MAX_COMMENT, PASSWORD_REFUSED, check_cluster_password, check_spot, spotter_callsign
 
 
 def _bands(ctx):
@@ -13,8 +13,10 @@ def _bands(ctx):
 
 
 def _page(ctx, form, spotter):
-    return render_template('spot.html', form=form, spotter=spotter, max_comment=max_comment(spotter or ""),
-                           bands=_bands(ctx))
+    return render_template('spot.html', form=form, spotter=spotter, max_comment=MAX_COMMENT,
+                           bands=_bands(ctx), as_user=spot_send_as_user(ctx.cfg),
+                           has_saved_password=bool(spot_send_as_user(ctx.cfg)
+                                                   and ctx.user_manager.cluster_password(current_user.username)))
 
 
 def _telnet_settings(ctx):
@@ -24,7 +26,24 @@ def _telnet_settings(ctx):
 
 def _send(ctx, form, spotter):
     """Check the spot and send it. Return True if the cluster has accepted it."""
-    command, errors = check_spot(form.dx_call.data, form.frequency.data, form.comment.data, spotter, _bands(ctx))
+    command, errors = check_spot(form.dx_call.data, form.frequency.data, form.comment.data, _bands(ctx))
+    login = None
+    typed = None            # a password typed now: it is saved after the cluster has accepted it
+    saved = False           # the password of the cluster is the one saved for the user
+    if spot_send_as_user(ctx.cfg):      # the spot is sent with a login of the user on the cluster
+        if form.dx_forget.data:
+            ctx.user_manager.forget_cluster_password(current_user.username)
+        password = form.dx_password.data or None     # only who has a password on the cluster has one to type
+        if password:
+            typed = password
+            problem = check_cluster_password(password)
+            if problem:
+                errors = {**errors, "dx_password": problem}
+        else:
+            password = ctx.user_manager.cluster_password(current_user.username)
+            saved = bool(password)
+        login = (spotter, password)
+    form.dx_password.data = ""          # the password is never shown again in the page
     if errors:
         for name, message in errors.items():      # the wrong fields are marked in the page
             getattr(form, name).errors = [message]
@@ -40,12 +59,17 @@ def _send(ctx, form, spotter):
         return False
     ctx.spot_limiter.record(current_user.username, tuple(spot))
     try:
-        accepted, reply = ctx.send_spot(telnet, command)
+        accepted, reply = ctx.send_spot(telnet, command, login)
     except Exception as e:     # not reachable, timeout, the cluster closed the connection...
         ctx.logger.error(f"Spot not sent: {type(e).__name__}: {e}")
         flash('The cluster is not reachable now. The spot was not sent.', 'danger')
         return False
     ctx.logger.info(f"Spot by {current_user.username}: {command!r}, answer: {reply!r}")
+    if reply == PASSWORD_REFUSED and (typed or saved):     # a wrong password is not kept
+        ctx.user_manager.forget_cluster_password(current_user.username)
+        reply = PASSWORD_REFUSED + " Enter it again."
+    elif typed and accepted:       # the cluster took the spot: the password is right
+        ctx.user_manager.set_cluster_password(current_user.username, typed)
     if accepted:
         flash('Spot sent to the cluster.' + (f' Answer: {reply}' if reply else ''), 'success')
     else:

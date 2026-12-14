@@ -41,6 +41,15 @@ def parse_who(lines):
 WAIT_LOGIN = b"login:"
 WAIT_PASS = b"password:"
 WAIT_FOR = re.compile(rb"dxspider >|(?:^|\n)[A-Z0-9/]+(?:-\d+)?>")
+# after the callsign the node asks for the password (only if the user has one) or shows the prompt
+WAIT_PASS_OR_PROMPT = re.compile(rb"password:|dxspider >|(?:^|\n)[A-Z0-9/]+(?:-\d+)?>", re.IGNORECASE)
+
+
+PASSWORD_REFUSED = "The cluster did not accept the password."
+
+
+class ClusterLoginError(Exception):
+    """The cluster did not let the user in; the text says why."""
 
 
 async def _login(reader, writer, user, password):
@@ -65,6 +74,47 @@ async def send_command(host, port, user, password, command):
     try:
         if not await _login(reader, writer, user, password):
             return "Login timeout"
+        writer.write(command.encode('ascii') + b'\n')
+        answer = await asyncio.wait_for(reader.readuntil_pattern(WAIT_FOR), timeout=10)
+        lines = answer.decode('utf-8', errors='replace').splitlines()
+        return "\n".join(lines[:-1])   # the last line is the prompt
+    finally:
+        writer.close()
+        reader.feed_eof()
+
+
+async def _read_until(reader, pattern, timeout=10):
+    """What the cluster says until the pattern. ClusterLoginError, with what it said, if it closes or is silent."""
+    try:
+        return await asyncio.wait_for(reader.readuntil_pattern(pattern), timeout=timeout)
+    except asyncio.IncompleteReadError as e:
+        text = " ".join(e.partial.decode("utf-8", errors="replace").split())
+        raise ClusterLoginError(text or "The cluster closed the connection.")
+    except asyncio.TimeoutError:
+        raise ClusterLoginError("The cluster did not answer.")
+
+
+async def send_command_as_user(host, port, call, password, command):
+    """Log in to the cluster with the callsign of a user, send one command in the name of that user, and return
+    the answer. The cluster asks for a password only if the user has set one on the cluster: then the password is
+    needed. It is sent to the cluster and never kept or written in the logs."""
+    reader, writer = await telnetlib3.open_connection(host, port, encoding=None)
+    try:
+        try:
+            await asyncio.wait_for(reader.readuntil(WAIT_LOGIN), timeout=10)
+        except (asyncio.IncompleteReadError, asyncio.TimeoutError):
+            raise ClusterLoginError("The cluster did not ask for the callsign.")
+        writer.write(call.encode('ascii') + b'\n')
+        answer = await _read_until(reader, WAIT_PASS_OR_PROMPT)
+        if answer.rstrip().lower().endswith(WAIT_PASS):
+            if not password:
+                raise ClusterLoginError("The cluster asks for a password: type the one that you set on the cluster.")
+            writer.write(password.encode('utf-8') + b'\n')
+            try:
+                await _read_until(reader, WAIT_FOR)
+            except ClusterLoginError as e:
+                raise ClusterLoginError(PASSWORD_REFUSED
+                                        if "sorry" in str(e).lower() else str(e))
         writer.write(command.encode('ascii') + b'\n')
         answer = await asyncio.wait_for(reader.readuntil_pattern(WAIT_FOR), timeout=10)
         lines = answer.decode('utf-8', errors='replace').splitlines()

@@ -601,7 +601,8 @@ def spot_setup(services, client, enabled=True, reply=(True, "")):
     services["data_manager"].band_frequencies = {"bands": [{"id": "20", "min": 14000.0, "max": 14350.0}]}
     sent = []
     ctx = client.application.extensions["spiderweb"]
-    ctx.send_spot = lambda telnet, command: (sent.append((telnet["telnet_user"], command)), reply)[1]
+    ctx.send_spot = lambda telnet, command, login=None: (
+        sent.append((login[0] if login else telnet["telnet_user"], command) + ((login[1],) if login else ())), reply)[1]
     return sent
 
 
@@ -624,13 +625,13 @@ def test_spots_need_a_logged_in_user(client, services):
     assert client.post("/spot", data=SPOT).status_code == 302 and sent == []
 
 
-def test_a_spot_is_sent_with_the_login_of_the_node_and_signed_by_the_user(client, services):
+def test_a_spot_is_sent_with_the_login_of_the_node_and_the_comment_as_typed(client, services):
     sent = spot_setup(services, client)
     make_user(services, "iu1abc")
     login(client, "iu1abc")
     response = client.post("/spot", data=SPOT)
     assert response.status_code == 302
-    assert sent == [("N0CALL", "dx 14074.0 IU1BOW FT8 -12 dB de IU1ABC")]
+    assert sent == [("N0CALL", "dx 14074.0 IU1BOW FT8 -12 dB")]
     assert "Spot sent" in client.get("/spot").get_data(as_text=True)
 
 
@@ -642,7 +643,7 @@ def test_a_spot_is_refused_without_a_callsign_or_with_wrong_values(client, servi
     make_user(services, "iu1abc")
     client.get("/logout")
     login(client, "iu1abc")
-    for change in ({"frequency": "9999"}, {"dx_call": "no"}, {"comment": "x" * 25}):
+    for change in ({"frequency": "9999"}, {"dx_call": "no"}, {"comment": "x" * 31}):
         assert client.post("/spot", data={**SPOT, **change}).status_code == 200
     assert sent == []
 
@@ -705,10 +706,10 @@ def test_the_spot_form_marks_every_wrong_field(client, services):
     services["data_manager"].band_frequencies = {"bands": [{"id": "20", "min": 14000.0, "max": 14350.0}]}
     make_user(services, "iu1abc")
     login(client, "iu1abc")
-    page = client.post("/spot", data={"dx_call": "HELLO", "frequency": "100", "comment": "x" * 25}).get_data(as_text=True)
+    page = client.post("/spot", data={"dx_call": "HELLO", "frequency": "100", "comment": "x" * 31}).get_data(as_text=True)
     assert page.count("is-invalid") >= 3 and page.count('aria-invalid="true"') == 3
     assert "Enter the callsign of the station you heard" in page and "not in an amateur band" in page
-    assert "at most 20 characters" in page
+    assert "at most 30 characters" in page
     page = client.post("/spot", data={"dx_call": "HELLO", "frequency": "14074", "comment": "ok"}).get_data(as_text=True)
     assert page.count('aria-invalid="true"') == 1       # only the callsign is wrong
     assert 'aria-invalid="None"' not in page            # WTForms writes None as text: it is not a valid value
@@ -823,3 +824,90 @@ def test_the_colors_with_little_contrast_are_replaced_in_the_style_and_in_its_mi
         for piece in ("html:root{", "--bs-link-color:#0a58ca", "htmlcode{color:#a8296a", ".btn.btn-outline-primary{",
                       ".badge.bg-secondary{--bs-secondary-rgb:86,94,100", ".password-rule-wait{color:#565e64"):
             assert piece in css, (path, piece)
+
+
+def spot_as_user(services, client):
+    sent = spot_setup(services, client)
+    services["config"].cfg["spot_send_as_user"] = True
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    return sent
+
+
+def test_a_spot_can_be_sent_with_the_callsign_of_the_user(client, services):
+    sent = spot_as_user(services, client)
+    assert client.post("/spot", data=SPOT).status_code == 302
+    assert sent == [("IU1ABC", "dx 14074.0 IU1BOW FT8 -12 dB", None)]
+    page = client.get("/spot").get_data(as_text=True)
+    assert "in your name" in page and "(optional)" in page and "set/password" in page
+
+
+def test_the_password_of_the_cluster_is_optional_but_checked_if_typed(client, services):
+    sent = spot_as_user(services, client)
+    assert "dx_password" in client.get("/spot").get_data(as_text=True)
+    assert client.post("/spot", data=SPOT).status_code == 302            # no password: the cluster may not ask it
+    assert sent == [("IU1ABC", "dx 14074.0 IU1BOW FT8 -12 dB", None)]
+    sent.clear()
+    for bad in ("two words", "a\nb"):
+        page = client.post("/spot", data={**SPOT, "dx_password": bad}).get_data(as_text=True)
+        assert "without spaces" in page and sent == []
+    response = client.post("/spot", data={**SPOT, "dx_call": "iu1xyz", "dx_password": "s3cret"})
+    assert response.status_code == 302
+    assert sent == [("IU1ABC", "dx 14074.0 IU1XYZ FT8 -12 dB", "s3cret")]
+
+
+def test_the_password_of_the_cluster_is_not_shown_again_nor_written_in_the_log(client, services, caplog):
+    spot_as_user(services, client)
+    with caplog.at_level("DEBUG"):
+        page = client.post("/spot", data={**SPOT, "dx_password": "s3cret", "frequency": "100"}).get_data(as_text=True)
+    assert "s3cret" not in page and "s3cret" not in caplog.text
+
+
+def test_the_password_is_ignored_if_the_spots_are_not_sent_with_the_callsign_of_the_user(client, services):
+    sent = spot_setup(services, client)
+    make_user(services, "iu1abc")
+    login(client, "iu1abc")
+    assert "dx_password" not in client.get("/spot").get_data(as_text=True)
+    client.post("/spot", data={**SPOT, "dx_password": "s3cret"})
+    assert sent == [("N0CALL", "dx 14074.0 IU1BOW FT8 -12 dB")]
+
+
+def test_the_password_is_saved_after_the_first_accepted_spot_and_used_for_the_next_ones(client, services):
+    sent = spot_as_user(services, client)
+    users = services["user_manager"]
+    client.post("/spot", data={**SPOT, "dx_password": "s3cret"})
+    assert users.cluster_password("iu1abc") == "s3cret"
+    page = client.get("/spot").get_data(as_text=True)
+    assert "is saved" in page and "s3cret" not in page
+    client.post("/spot", data={**SPOT, "dx_call": "iu1xyz"})                  # no password typed
+    assert sent[-1] == ("IU1ABC", "dx 14074.0 IU1XYZ FT8 -12 dB", "s3cret")
+    client.post("/spot", data={**SPOT, "dx_call": "iu1xyz", "frequency": "14075", "dx_password": "other"})
+    assert users.cluster_password("iu1abc") == "other"                        # a typed one replaces it
+
+
+def test_the_saved_password_is_encrypted_in_the_database(client, services):
+    import sqlite3
+    spot_as_user(services, client)
+    users = services["user_manager"]
+    users.set_cluster_password("iu1abc", "s3cret")
+    raw = sqlite3.connect(users.path).execute("SELECT cluster_password FROM users WHERE username = 'iu1abc'").fetchone()[0]
+    assert raw and "s3cret" not in raw and users.cluster_password("iu1abc") == "s3cret"
+    assert users.forget_cluster_password("iu1abc") and users.cluster_password("iu1abc") is None
+
+
+def test_a_password_that_the_cluster_refuses_is_not_kept(client, services):
+    from lib.dxtelnet import PASSWORD_REFUSED
+    sent = spot_as_user(services, client)
+    services["user_manager"].set_cluster_password("iu1abc", "old")
+    ctx = client.application.extensions["spiderweb"]
+    ctx.send_spot = lambda telnet, command, login=None: (False, PASSWORD_REFUSED)
+    page = client.post("/spot", data=SPOT, follow_redirects=True).get_data(as_text=True)
+    assert "did not accept the password" in page and services["user_manager"].cluster_password("iu1abc") is None
+
+
+def test_the_user_can_forget_the_saved_password(client, services):
+    spot_as_user(services, client)
+    services["user_manager"].set_cluster_password("iu1abc", "s3cret")
+    page = client.post("/spot", data={**SPOT, "dx_forget": "y"}).get_data(as_text=True)
+    assert services["user_manager"].cluster_password("iu1abc") is None
+    assert "is saved" not in page

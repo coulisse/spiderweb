@@ -34,6 +34,11 @@ def google_login_available(cfg, request):
     return google_login_enabled(cfg) and (request.is_secure or host in ("localhost", "127.0.0.1"))
 
 
+def spot_send_as_user(cfg):
+    """The spots are sent with the callsign of the user (a login of the user on the cluster), not with the login of the node."""
+    return (cfg or {}).get("spot_send_as_user") is True
+
+
 def spot_send_enabled(cfg):
     """Sending spots to the cluster from the web is off unless the sysop turns it on (spot_send_enabled)."""
     return (cfg or {}).get("spot_send_enabled") is True

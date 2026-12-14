@@ -152,6 +152,7 @@ After the login, the menu bar shows the icon of the person with your username (t
 Off by default. Set `registration_mode` in the configuration (it needs no restart): a *Register* link appears in the menu bar.
 
 | `spot_send_enabled` | `true` lets the logged in users send spots to the cluster (default `false`, see [Sending spots from the web](#sending-spots-from-the-web)) |
+| `spot_send_as_user` | `true`: the spot is sent with a login of the user on the cluster, so the spotter is the user (default `false`: the login of the site) |
 | `google_login` | `{"enabled": false, "client_id": "", "client_secret": ""}`: login with Google, see [Login with Google](docs/google-login.md). The secret is hidden in the administration page |
 | `registration_mode` | what happens |
 |---|---|
@@ -169,8 +170,9 @@ The account is only for this web site. If your DXSpider requires registered user
 
 Off by default, because a spot is public on the cluster. Set `"spot_send_enabled": true` in the configuration (it needs no restart): the users who are logged in see *Send spot* in the menu.
 
-- The user enters the callsign, the frequency in kHz and a short comment. The frequency must be in one of the bands of `bands.json`. Only users whose username is their callsign can send spots (the callsign is added at the end of the comment as `de CALL`, and the comment can have at most `30 - len(" de CALL")` characters).
-- The spot is sent with the telnet login of the node (`telnet_user` of the configuration), as `dx FREQ CALL comment`. That login must be allowed to send spots on your DXSpider (it is the callsign the web site uses to connect), so on the cluster the spot appears as sent by the node, signed by the user in the comment.
+- The user enters the callsign, the frequency in kHz and a short comment. The frequency must be in one of the bands of `bands.json`. Only users whose username is their callsign can send spots (the comment is sent as it is written, with at most 30 characters).
+- The spot is sent with the telnet login of the node (`telnet_user` of the configuration), as `dx FREQ CALL comment`. That login must be allowed to send spots on your DXSpider (it is the callsign the web site uses to connect), so on the cluster the spot appears as sent by the node, and nothing in the comment says who sent it.
+- With `"spot_send_as_user": true` the site logs in to the cluster with the callsign of the user instead, so the spotter is the user. The callsigns of the users are not verified by the cluster: use it with `registration_mode` set to `approval`. If the user is already connected to the cluster with that callsign, the cluster refuses the second connection and the user is told. The cluster lets the users choose: whoever has set a password there (`set/password`, from a telnet connection) types it in the *Send spot* page, in a field that is optional. After the first spot accepted it is saved encrypted (key next to the users database) and used for the next ones; a password that the cluster refuses is deleted, and the user can ask to forget it. If the cluster asks for a password and none is given, the spot is refused and the user is told. Without a password on the cluster, anybody could spot with the callsign of another user: the registration of the site should be approved by an administrator.
 - Nothing is sent to the cluster except that line: callsign, frequency and comment are checked and no control character is accepted.
 - Limits: 10 spots every 10 minutes for each user, 60 every hour for the whole site, and the same station on the same frequency is not accepted twice in 5 minutes.
 - The answer of the cluster is shown to the user. If it looks like a refusal (*sorry*, *not allowed*, ...) the user is told that the spot was not accepted.

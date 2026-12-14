@@ -32,8 +32,9 @@
     {% if spotter %}
     <form method="POST" class="mt-4 p-4 border rounded shadow-sm bg-light">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
-        <p class="small text-muted">The spot is public: everybody on the cluster sees it. It is sent with the connection of this site, so
-            <strong>de {{ spotter }}</strong> is added at the end of your comment.</p>
+        <p class="small text-muted">The spot is public: everybody on the cluster sees it.
+            {% if as_user %}It is sent in your name, with your callsign <strong>{{ spotter }}</strong>, and with your comment as you write it.
+            {% else %}It is sent with the connection of this site, with your comment as you write it.{% endif %}</p>
         <div class="mb-3">
             {{ form.dx_call.label(class="form-label") }}
             {{ form.dx_call(class="form-control" ~ (" is-invalid" if form.dx_call.errors else ""), size=16, autocomplete="off", autocapitalize="characters", maxlength=12, required=True, **(wrong if form.dx_call.errors else {})) }}
@@ -50,6 +51,21 @@
             <div class="form-text">At most {{ max_comment }} characters.</div>
             {% for error in form.comment.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
         </div>
+        {% if as_user %}
+        <div class="mb-3">
+            {{ form.dx_password.label(class="form-label") }} <span class="text-body-secondary">(optional)</span>
+            {{ form.dx_password(class="form-control" ~ (" is-invalid" if form.dx_password.errors else ""), size=20, autocomplete="off", maxlength=50, **(wrong if form.dx_password.errors else {})) }}
+            {% if has_saved_password %}
+            <div class="form-text">Your password on the cluster is saved (encrypted) and it is used for your spots. Type a new one only to replace it.</div>
+            <div class="form-check mt-2">
+                {{ form.dx_forget(class="form-check-input") }} {{ form.dx_forget.label(class="form-check-label") }}
+            </div>
+            {% else %}
+            <div class="form-text">Fill it only if you have set a password for <strong>{{ spotter }}</strong> on the cluster (with <code>set/password</code>). If you have none, leave it empty. After the first spot accepted it is saved (encrypted) and you do not need to type it again.</div>
+            {% endif %}
+            {% for error in form.dx_password.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
+        </div>
+        {% endif %}
         <div class="d-grid gap-2">
             {{ form.submit(class="btn btn-primary") }}
         </div>

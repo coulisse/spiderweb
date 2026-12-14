@@ -70,3 +70,97 @@ def test_a_command_is_sent_to_the_node_and_the_answer_is_returned():
     answer = asyncio.run(run())
     assert received == [b"N0CALL", b"dx 14074.0 IU1BOW FT8 de IU1ABC"]
     assert "Sorry, you are not allowed" in answer and "dxspider >" not in answer
+
+
+# --- the login of a user, to send a spot in the name of the user ---
+
+def user_login(node, password=None, command="dx 14074.0 IU1BOW FT8"):
+    from lib.dxtelnet import send_command_as_user
+
+    async def run():
+        server = await asyncio.start_server(node, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        try:
+            return await asyncio.wait_for(send_command_as_user("127.0.0.1", port, "IU1ABC", password, command), 20)
+        finally:
+            server.close()
+
+    return asyncio.run(run())
+
+
+def test_a_user_without_password_on_the_cluster_logs_in_and_sends_the_command():
+    received = []
+
+    async def node(reader, writer):
+        writer.write(b"login: ")
+        received.append((await reader.readline()).strip())
+        writer.write(b"Hello Corrado\r\nIU1ABC de N0CALL dxspider >")
+        received.append((await reader.readline()).strip())
+        writer.write(b"dx\r\nDX de IU1ABC: 14074.0 IU1BOW FT8\r\nIU1ABC de N0CALL dxspider >")
+        await writer.drain()
+
+    # a password that the node never asks is not sent
+    answer = user_login(node, password="secret")
+    assert received == [b"IU1ABC", b"dx 14074.0 IU1BOW FT8"]
+    assert "DX de IU1ABC" in answer
+
+
+def test_the_password_is_sent_when_the_cluster_asks_for_it():
+    received = []
+
+    async def node(reader, writer):
+        writer.write(b"login: ")
+        received.append((await reader.readline()).strip())
+        writer.write(b"password: ")
+        received.append((await reader.readline()).strip())
+        writer.write(b"Hello\r\nIU1ABC de N0CALL dxspider >")
+        received.append((await reader.readline()).strip())
+        writer.write(b"dx\r\nOK\r\nIU1ABC de N0CALL dxspider >")
+        await writer.drain()
+
+    assert user_login(node, password="secret") == "dx\nOK"
+    assert received == [b"IU1ABC", b"secret", b"dx 14074.0 IU1BOW FT8"]
+
+
+def test_a_cluster_that_asks_a_password_that_was_not_given_is_an_error():
+    from lib.dxtelnet import ClusterLoginError
+
+    async def node(reader, writer):
+        writer.write(b"login: ")
+        await reader.readline()
+        writer.write(b"password: ")
+        await writer.drain()
+        await asyncio.sleep(1)
+
+    with pytest.raises(ClusterLoginError, match="asks for a password"):
+        user_login(node)
+
+
+def test_a_wrong_password_is_an_error():
+    from lib.dxtelnet import ClusterLoginError
+
+    async def node(reader, writer):
+        writer.write(b"login: ")
+        await reader.readline()
+        writer.write(b"password: ")
+        await reader.readline()
+        writer.write(b"Sorry\r\n")
+        await writer.drain()
+        writer.close()
+
+    with pytest.raises(ClusterLoginError, match="did not accept the password"):
+        user_login(node, password="wrong")
+
+
+def test_a_user_already_connected_to_the_node_is_refused_with_the_text_of_the_node():
+    from lib.dxtelnet import ClusterLoginError
+
+    async def node(reader, writer):
+        writer.write(b"login: ")
+        await reader.readline()
+        writer.write(b"Sorry IU1ABC you are connected to me on another port\r\n")
+        await writer.drain()
+        writer.close()
+
+    with pytest.raises(ClusterLoginError, match="another port"):
+        user_login(node)

@@ -1,5 +1,5 @@
 from flask_wtf import FlaskForm
-from wtforms import StringField, PasswordField, SubmitField, SelectField
+from wtforms import BooleanField, StringField, PasswordField, SubmitField, SelectField
 from wtforms.validators import DataRequired, Length, EqualTo, Regexp, ValidationError
 from lib.password_policy import check_password
 
@@ -74,5 +74,7 @@ class SpotForm(FlaskForm):
     """A spot to send to the cluster; the values are checked again by lib/spot_send.py."""
     dx_call = StringField('Callsign you heard', validators=[DataRequired(), Length(max=12)])
     frequency = StringField('Frequency (kHz)', validators=[DataRequired(), Length(max=9)])
-    comment = StringField('Comment', validators=[Length(max=30)])
+    dx_password = PasswordField('Your password on the cluster', validators=[Length(max=100)])
+    dx_forget = BooleanField('Forget the saved password')
+    comment = StringField('Comment', validators=[Length(max=100)])   # only a guard: the limit is MAX_COMMENT, checked with the other fields in lib/spot_send.py
     submit = SubmitField('Send the spot')

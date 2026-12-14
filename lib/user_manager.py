@@ -113,7 +113,7 @@ class UserManager:
             db.executescript(SCHEMA)
             columns = [column[1] for column in db.execute("PRAGMA table_info(users)")]
             for name, definition in (("mfa", "INTEGER NOT NULL DEFAULT 0"), ("totp_secret", "TEXT"),
-                                     ("totp_step", "INTEGER NOT NULL DEFAULT 0")):
+                                     ("totp_step", "INTEGER NOT NULL DEFAULT 0"), ("cluster_password", "TEXT")):
                 if name not in columns:
                     db.execute(f"ALTER TABLE users ADD COLUMN {name} {definition}")    # database of an older version
             db.execute("UPDATE users SET mfa = 0 WHERE mfa = 1 AND totp_secret IS NULL")   # nothing to check: not a lock
@@ -318,6 +318,43 @@ class UserManager:
             cursor = db.execute("UPDATE users SET mfa = 0, totp_secret = NULL, totp_step = 0 WHERE username = ?",
                                 (username,))
             db.execute("DELETE FROM recovery_codes WHERE username = ?", (username,))
+        return cursor.rowcount > 0
+
+    # ---- the password that the user has on the DX cluster, to send spots in the name of the user
+    def _fernet(self):
+        """Encrypts with a key saved next to the database (readable only by its owner): a copy of the database
+        alone does not show the passwords."""
+        from cryptography.fernet import Fernet
+        key_path = os.path.splitext(self.path)[0] + ".key"
+        if not os.path.exists(key_path):
+            fd = os.open(key_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            with os.fdopen(fd, "wb") as handle:
+                handle.write(Fernet.generate_key())
+        with open(key_path, "rb") as handle:
+            return Fernet(handle.read().strip())
+
+    def set_cluster_password(self, username, password):
+        token = self._fernet().encrypt(password.encode("utf-8")).decode("ascii")
+        with self._db() as db:
+            cursor = db.execute("UPDATE users SET cluster_password = ? WHERE username = ?", (token, username))
+        return cursor.rowcount > 0
+
+    def cluster_password(self, username):
+        """The saved password of the user on the cluster, or None (also if it cannot be decrypted)."""
+        from cryptography.fernet import InvalidToken
+        with self._db() as db:
+            row = db.execute("SELECT cluster_password FROM users WHERE username = ?", (username,)).fetchone()
+        if not row or not row["cluster_password"]:
+            return None
+        try:
+            return self._fernet().decrypt(row["cluster_password"].encode("ascii")).decode("utf-8")
+        except InvalidToken:
+            logger.warning(f"The saved cluster password of '{username}' cannot be decrypted: it is ignored.")
+            return None
+
+    def forget_cluster_password(self, username):
+        with self._db() as db:
+            cursor = db.execute("UPDATE users SET cluster_password = NULL WHERE username = ?", (username,))
         return cursor.rowcount > 0
 
     def totp_state(self, username):

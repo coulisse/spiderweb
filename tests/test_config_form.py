@@ -33,6 +33,7 @@ RICH = {
     "proxy_hops": 2,
     "registration_mode": "open",
     "spot_send_enabled": True,
+    "spot_send_as_user": True,
     "websdr_enabled": False,
     "websdr_url": "https://sdr.example/?tune={freq}{mode}",
     "google_login": {"enabled": True, "client_id": "id.apps.googleusercontent.com", "client_secret": "gsecret",
@@ -84,7 +85,8 @@ def flat(cfg, prefix=""):
 GOOD = {
     "mycallsign": "IU1NEW", "mail": "new@example.org", "timer.interval": "45000", "websdr_enabled": "1",
     "websdr_url": "http://other.example/?tune={freq}{mode}", "session_hours": "48", "proxy_hops": "1",
-    "registration_mode": "approval", "spot_send_enabled": "0", "mysql.host": "newdb", "mysql.user": "newuser",
+    "registration_mode": "approval", "spot_send_enabled": "0", "spot_send_as_user": "1",
+    "mysql.host": "newdb", "mysql.user": "newuser",
     "mysql.passwd": "new database password", "mysql.db": "newdb", "telnet.telnet_host": "new.cluster.example",
     "telnet.telnet_port": "7777", "telnet.telnet_user": "IU1NEW", "telnet.telnet_password": "new telnet password",
     "google_login.enabled": "0", "google_login.client_id": "new-id", "google_login.client_secret": "new secret",
@@ -152,7 +154,7 @@ def test_a_text_instead_of_a_number_is_refused(key, value):
 
 
 def test_every_field_has_a_wrong_value_that_is_refused():
-    refused = set(BAD) | set(NOT_NUMBERS) | {"websdr_enabled", "spot_send_enabled", "google_login.enabled",
+    refused = set(BAD) | set(NOT_NUMBERS) | {"websdr_enabled", "spot_send_enabled", "spot_send_as_user", "google_login.enabled",
                                              "mysql.passwd", "telnet.telnet_password", "google_login.client_id",
                                              "google_login.client_secret"}
     assert {f.key for f in FIELDS} == refused      # the others (switches, passwords) accept any value
@@ -178,7 +180,7 @@ def test_saving_the_form_without_changes_does_not_change_the_configuration(cfg):
 def test_a_poor_configuration_is_not_filled_with_defaults():
     cfg = copy.deepcopy(POOR)
     new, _ = apply_form(cfg, browser_form(cfg))
-    for key in ("session_hours", "proxy_hops", "registration_mode", "spot_send_enabled", "websdr_enabled",
+    for key in ("session_hours", "proxy_hops", "registration_mode", "spot_send_enabled", "spot_send_as_user", "websdr_enabled",
                 "websdr_url", "google_login"):
         assert key not in new
 

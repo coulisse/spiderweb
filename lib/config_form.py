@@ -49,6 +49,7 @@ FIELDS = (
     Field(("proxy_hops",), "int", "Reverse proxies in front of the site", "0 without proxy; 1 behind nginx or Cloudflare. Needs a restart.", 0, minimum=0, maximum=5, section=ACCESS),
     Field(("registration_mode",), "select", "Registration of new users", "off: closed. approval: an administrator approves each request. open: active at once.", "off", choices=REGISTRATION_MODES, section=ACCESS),
     Field(("spot_send_enabled",), "bool", "Users can send spots", "Logged-in users whose username is their callsign can send spots to the cluster.", False, section=ACCESS),
+    Field(("spot_send_as_user",), "bool", "Spots with the callsign of the user", "The spot is sent with a login of the user on the cluster, so the spotter is the user. Off: all the spots are sent with the login of the site. The callsigns of the users are not checked: use it with the registration approved by an administrator.", False, section=ACCESS),
 
     Field(("mysql", "host"), "text", "Host", "The server of the DXSpider database.", always=True, maxlength=255, section=DATABASE),
     Field(("mysql", "user"), "text", "User", always=True, section=DATABASE),
