@@ -187,19 +187,17 @@ class table_builder {
 		a_de_lens.target = '_blank';
 		a_de_lens.rel = 'noopener';
 		a_de_lens.appendChild(i_de);
-		const a_de = document.createElement('a');
-		a_de.className = 'spot-call';
-		a_de.href = qrz_url + line.de;
-		a_de.target = '_blank';
-		a_de.rel = 'noopener';
+		//the callsign of the DE is plain text, like the one of the DX: the link is the lens
+		const span_de = document.createElement('span');
+		span_de.className = 'spot-call';
 		if (line.de == callsign) {
 			const mark_de = document.createElement('mark');
 			mark_de.textContent = line.de;
-			a_de.appendChild(mark_de);
+			span_de.appendChild(mark_de);
 		} else {
-			a_de.textContent = line.de;
+			span_de.textContent = line.de;
 		}
-		div_de.append(tag_de, a_de_lens, a_de);
+		div_de.append(tag_de, a_de_lens, span_de);
 		td_qrzdx.appendChild(div_de);
 
 		if (typeof line.comm === 'string' && line.comm.trim() !== '') {
