@@ -40,7 +40,8 @@ def build_spec(version, title, server_url, bands=(), modes=(), continents=()):
         "servers": [{"url": server_url}],
         "tags": [{"name": "Spots", "description": "The spots of the cluster"},
                  {"name": "Callsigns", "description": "Information on callsigns"},
-                 {"name": "Charts", "description": "Data of the charts"}],
+                 {"name": "Charts", "description": "Data of the charts"},
+                 {"name": "Status", "description": "Is the site alive?"}],
         "paths": {
             "/spotlist": {"post": {
                 "tags": ["Spots"], "operationId": "spotlist",
@@ -64,6 +65,18 @@ def build_spec(version, title, server_url, bands=(), modes=(), continents=()):
                     "200": {"description": "List of spots (it can be empty)",
                             "content": {"application/json": {"schema": {"type": "array", "items": {"$ref": "#/components/schemas/Spot"}}}}},
                     "400": ERROR},
+            }},
+            "/ping": {"get": {
+                "tags": ["Status"], "operationId": "ping",
+                "summary": "Is the site alive?",
+                "description": ("Answers `ok` as long as the site is running. It does not use the database, so it "
+                                "is cheap and can be asked often (for example by a monitor every minute). "
+                                "It says nothing on the data: the answer is never kept in a cache."),
+                "responses": {
+                    "200": {"description": "The site is running",
+                            "content": {"application/json": {
+                                "schema": {"type": "object", "properties": {"status": {"type": "string", "enum": ["ok"]}}},
+                                "example": {"status": "ok"}}}}},
             }},
             "/callsign": {"get": {
                 "tags": ["Callsigns"], "operationId": "callsign",

@@ -541,7 +541,7 @@ def test_every_documented_route_exists_and_no_json_route_is_missing(app, client)
     assert documented <= real
     # the JSON routes of the site: the pages and the administration are not part of the API
     api_endpoints = {"spotlist", "find_callsign_api", "get_heatmap_data", "get_dx_spots_per_month", "get_dx_spots_trend",
-                     "get_dx_hour_band", "get_world_dx_spots_live"}
+                     "get_dx_hour_band", "get_world_dx_spots_live", "ping"}
     api_routes = {(rule.rule, method) for rule in app.url_map.iter_rules() if rule.endpoint in api_endpoints
                   for method in rule.methods - {"HEAD", "OPTIONS"}}
     assert api_routes == documented
@@ -911,3 +911,13 @@ def test_the_user_can_forget_the_saved_password(client, services):
     page = client.post("/spot", data={**SPOT, "dx_forget": "y"}).get_data(as_text=True)
     assert services["user_manager"].cluster_password("iu1abc") is None
     assert "is saved" not in page
+
+
+def test_ping_says_that_the_site_is_alive_without_login_and_without_caching(client, services):
+    response = client.get("/ping")
+    assert response.status_code == 200 and response.get_json() == {"status": "ok"}
+    assert response.headers["Cache-Control"] == "no-store" and response.mimetype == "application/json"
+    assert "Set-Cookie" not in response.headers
+    assert client.head("/ping").status_code == 200
+    assert "/ping" not in client.get("/sitemap.xml").get_data(as_text=True)
+    assert "/ping" in client.get("/openapi.json").get_json()["paths"]

@@ -319,6 +319,10 @@ All the JSON routes used by the pages (spots with filters, country of a callsign
 
 You can retrive some information about a callsign with **callsign**; for example:  [www.iu1bow.it/callsign?c=IU1BOW](https://www.iu1bow.it/callsign?c=IU1BOW)
 
+**Is the site alive?**
+
+`GET /ping` answers `{"status": "ok"}` as long as the site runs. It does not use the database and it is never cached, so a monitor (or the `HEALTHCHECK` of a container) can ask it every minute.
+
 
 ### Development
 **Directory structure**

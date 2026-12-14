@@ -17,6 +17,11 @@ def register_routes(app, ctx, csrf):
             return flask.Response(status=500)
         return json_response(ctx.data_manager.spotquery(parameters))
 
+    @app.route("/ping", methods=["GET"])
+    def ping():
+        """Is the site alive? No database, no configuration and no session are touched, so a monitor can ask often."""
+        return json_response({"status": "ok"})
+
     @app.route("/openapi.json", methods=["GET"])
     def openapi_json():
         return json_response(ctx.openapi_spec())

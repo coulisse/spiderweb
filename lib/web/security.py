@@ -8,7 +8,7 @@ OAUTH_FORM_HOSTS = ("https://accounts.google.com",      # Google
                     "https://login.microsoftonline.com")  # Microsoft
 # pages whose charts need inline styles
 # the pages with a form that holds a token: never kept in a cache
-NO_STORE_ENDPOINTS = ('login', 'register', 'change_password')
+NO_STORE_ENDPOINTS = ('login', 'register', 'change_password', 'ping')   # ping: a monitor needs the answer of now
 INLINE_STYLE_ENDPOINTS = ('plots', 'get_heatmap_data', 'get_dx_spots_per_month', 'get_dx_spots_trend',
                           'get_dx_hour_band', 'get_world_dx_spots_live')
 
