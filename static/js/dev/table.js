@@ -144,6 +144,7 @@ class table_builder {
 		if (typeof websdr_url === 'string' && websdr_url !== '') {
 			a_sdr = document.createElement('a');
 			a_sdr.href = websdr_url.replace('{freq}', Math.round(line.freq * 10) / 10).replace('{mode}', websdr_mode(line));
+			a_sdr.className = 'd-none d-md-inline';       //not on phones (below 768 px): the WebSDR pages are for a computer
 			a_sdr.target = 'websdr';
 			a_sdr.rel = 'noopener';
 			a_sdr.title = 'Listen on WebSDR';
