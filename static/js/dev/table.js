@@ -67,6 +67,7 @@ class table_builder {
 		}
 
 		const td_qrzde = document.createElement('td');
+		td_qrzde.className = 'd-none d-lg-table-cell';      //below lg the DE is under the DX callsign
 
 		a_qrzde.appendChild(i_qrzde);
 		td_qrzde.appendChild(a_qrzde);
@@ -160,6 +161,23 @@ class table_builder {
 			td_qrzdx.appendChild(a_sdr);
 		}
 		td_qrzdx.append(span_qrzdx);
+
+		//below lg (phones, tablets): the DE on a second line under the DX; the column of the DE is hidden
+		const div_de = document.createElement('div');
+		div_de.className = 'spot-de d-lg-none';
+		const a_de = document.createElement('a');
+		a_de.href = qrz_url + line.de;
+		a_de.target = '_blank';
+		a_de.rel = 'noopener';
+		if (line.de == callsign) {
+			const mark_de = document.createElement('mark');
+			mark_de.textContent = line.de;
+			a_de.append('de ', mark_de);
+		} else {
+			a_de.textContent = 'de ' + line.de;
+		}
+		div_de.appendChild(a_de);
+		td_qrzdx.appendChild(div_de);
 		row.appendChild(td_qrzdx);
 
 		//Column: Flag

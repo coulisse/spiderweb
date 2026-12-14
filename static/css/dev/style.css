@@ -85,14 +85,36 @@ span.search-callsign {
    The height of the rows is fixed; --spot-head is the header, 50 are the rows asked to the server. */
 .spots-wrap {
 	--spot-head: 26px;
-	--spot-row: 27px;
+	--spot-row: 44px;    /* two lines: the DX and, under it, the DE */
 }
 
 @media screen and (min-width: 769px) {
 	.spots-wrap {
 		--spot-head: 33px;
+		--spot-row: 52px;
+	}
+}
+
+/* from lg up the DE has its own column and the rows have one line */
+@media screen and (min-width: 992px) {
+	.spots-wrap {
 		--spot-row: 33px;
 	}
+}
+
+/* the DE under the callsign of the DX (below lg) */
+.spot-de {
+	font-size: 0.85em;
+	line-height: 1.2;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	max-width: 12rem;
+}
+
+.spot-de a {
+	color: var(--bs-secondary-color);
+	text-decoration: none;
 }
 
 #spotsTable tbody tr {
