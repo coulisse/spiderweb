@@ -144,7 +144,7 @@ class table_builder {
 		if (typeof websdr_url === 'string' && websdr_url !== '') {
 			a_sdr = document.createElement('a');
 			a_sdr.href = websdr_url.replace('{freq}', Math.round(line.freq * 10) / 10).replace('{mode}', websdr_mode(line));
-			a_sdr.className = 'd-none d-md-inline';       //not on phones (below 768 px): the WebSDR pages are for a computer
+			a_sdr.className = 'spot-tap d-none d-md-inline-block';       //not on phones (below 768 px): the WebSDR pages are for a computer
 			a_sdr.target = 'websdr';
 			a_sdr.rel = 'noopener';
 			a_sdr.title = 'Listen on WebSDR';
@@ -154,31 +154,60 @@ class table_builder {
 			a_sdr.appendChild(i_sdr);
 		}
 
-		//the icons come first: the search on QRZ, the WebSDR, then the callsign
+		//the icons come first: the search on QRZ, the WebSDR, then the callsign.
+		//Below lg (phones, tablets) the cell has more lines, with large targets for a finger:
+		//DX (tag, lens, callsign), DE (tag, lens, callsign) and the comment
 		const td_qrzdx = document.createElement('td');
+		const div_dx = document.createElement('div');
+		div_dx.className = 'spot-line';
+		const tag_dx = document.createElement('span');
+		tag_dx.className = 'spot-tag d-lg-none';
+		tag_dx.textContent = 'DX';
+		a_qrzdx.className = 'spot-tap';
 		a_qrzdx.appendChild(i_qrzdx);
-		td_qrzdx.appendChild(a_qrzdx);
+		div_dx.append(tag_dx, a_qrzdx);
 		if (a_sdr !== null) {
-			td_qrzdx.appendChild(a_sdr);
+			div_dx.appendChild(a_sdr);
 		}
-		td_qrzdx.append(span_qrzdx);
+		div_dx.append(span_qrzdx);
+		td_qrzdx.appendChild(div_dx);
 
-		//below lg (phones, tablets): the DE on a second line under the DX; the column of the DE is hidden
 		const div_de = document.createElement('div');
-		div_de.className = 'spot-de d-lg-none';
+		div_de.className = 'spot-line d-lg-none';
+		const tag_de = document.createElement('span');
+		tag_de.className = 'spot-tag';
+		tag_de.textContent = 'DE';
+		const i_de = document.createElement('i');
+		i_de.className = 'bi-search';
+		i_de.role = 'button';
+		i_de.ariaLabel = line.de;
+		const a_de_lens = document.createElement('a');
+		a_de_lens.className = 'spot-tap';
+		a_de_lens.href = qrz_url + line.de;
+		a_de_lens.target = '_blank';
+		a_de_lens.rel = 'noopener';
+		a_de_lens.appendChild(i_de);
 		const a_de = document.createElement('a');
+		a_de.className = 'spot-call';
 		a_de.href = qrz_url + line.de;
 		a_de.target = '_blank';
 		a_de.rel = 'noopener';
 		if (line.de == callsign) {
 			const mark_de = document.createElement('mark');
 			mark_de.textContent = line.de;
-			a_de.append('de ', mark_de);
+			a_de.appendChild(mark_de);
 		} else {
-			a_de.textContent = 'de ' + line.de;
+			a_de.textContent = line.de;
 		}
-		div_de.appendChild(a_de);
+		div_de.append(tag_de, a_de_lens, a_de);
 		td_qrzdx.appendChild(div_de);
+
+		if (typeof line.comm === 'string' && line.comm.trim() !== '') {
+			const div_comm = document.createElement('div');
+			div_comm.className = 'spot-comment d-lg-none';
+			div_comm.textContent = line.comm.substring(0, 100);
+			td_qrzdx.appendChild(div_comm);
+		}
 		row.appendChild(td_qrzdx);
 
 		//Column: Flag

@@ -85,13 +85,12 @@ span.search-callsign {
    The height of the rows is fixed; --spot-head is the header, 50 are the rows asked to the server. */
 .spots-wrap {
 	--spot-head: 26px;
-	--spot-row: 44px;    /* two lines: the DX and, under it, the DE */
+	--spot-row: 100px;   /* below lg: DX line, DE line and the comment, with targets for a finger */
 }
 
 @media screen and (min-width: 769px) {
 	.spots-wrap {
 		--spot-head: 33px;
-		--spot-row: 52px;
 	}
 }
 
@@ -102,19 +101,79 @@ span.search-callsign {
 	}
 }
 
-/* the DE under the callsign of the DX (below lg) */
-.spot-de {
-	font-size: 0.85em;
-	line-height: 1.2;
-	white-space: nowrap;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	max-width: 12rem;
-}
+/* below lg (phones, tablets): the DX, the DE and the comment in one cell, larger and spaced to be touched */
+@media screen and (max-width: 991.98px) {
+	#spotsTable {
+		font-size: 15px;
+	}
 
-.spot-de a {
-	color: var(--bs-secondary-color);
-	text-decoration: none;
+	#spotsTable td {
+		vertical-align: middle;
+		padding-top: 0.4rem;
+		padding-bottom: 0.4rem;
+	}
+
+	#spotsTable .badge-responsive {
+		width: auto;
+		min-width: 4.2rem;
+		font-size: 0.85em;
+		padding: 0.5em 0.6em;
+	}
+
+	#spotsTable .spot-mode {
+		display: inline-block;
+		margin-top: 0.35rem;
+		margin-left: 0 !important;
+		padding: 0.5em 0.6em;
+		font-size: 0.8em;
+	}
+
+	.spot-line {
+		display: flex;
+		align-items: center;
+		min-height: 36px;
+	}
+
+	.spot-tag {
+		min-width: 1.9rem;
+		font-size: 0.7em;
+		font-weight: 600;
+		color: var(--bs-secondary-color);
+	}
+
+	/* the icons: a target of at least 36 px */
+	.spot-tap {
+		display: inline-block;
+		min-width: 36px;
+		line-height: 36px;
+		text-align: center;
+		font-size: 1.25em;
+	}
+
+	.spot-call {
+		display: inline-block;
+		line-height: 36px;
+		margin-left: 0.25rem;
+	}
+
+	#spotsTable .bi-megaphone-fill {
+		display: inline-block;
+		min-width: 36px;
+		line-height: 36px;
+		text-align: center;
+		font-size: 1.15em;
+	}
+
+	.spot-comment {
+		font-size: 0.8em;
+		line-height: 1.25;
+		color: var(--bs-secondary-color);
+		display: -webkit-box;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		overflow-wrap: anywhere;
+	}
 }
 
 #spotsTable tbody tr {
