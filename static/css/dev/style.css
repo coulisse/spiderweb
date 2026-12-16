@@ -120,12 +120,9 @@ span.search-callsign {
 		padding: 0.5em 0.5em;
 	}
 
+	/* no mode label next to the frequency: it wraps; the modes are filtered with the chips */
 	#spotsTable .spot-mode {
-		display: inline-block;
-		margin-top: 0.35rem;
-		margin-left: 0 !important;
-		padding: 0.5em 0.6em;
-		font-size: 0.85em;
+		display: none;
 	}
 
 	.spot-line {
