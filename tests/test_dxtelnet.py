@@ -74,14 +74,14 @@ def test_a_command_is_sent_to_the_node_and_the_answer_is_returned():
 
 # --- the login of a user, to send a spot in the name of the user ---
 
-def user_login(node, password=None, command="dx 14074.0 IU1BOW FT8"):
+def user_login(node, password=None, command="dx 14074.0 IU1BOW FT8", hold=0):
     from lib.dxtelnet import send_command_as_user
 
     async def run():
         server = await asyncio.start_server(node, "127.0.0.1", 0)
         port = server.sockets[0].getsockname()[1]
         try:
-            return await asyncio.wait_for(send_command_as_user("127.0.0.1", port, "IU1ABC", password, command), 20)
+            return await asyncio.wait_for(send_command_as_user("127.0.0.1", port, "IU1ABC", password, command, hold), 20)
         finally:
             server.close()
 
@@ -164,3 +164,35 @@ def test_a_user_already_connected_to_the_node_is_refused_with_the_text_of_the_no
 
     with pytest.raises(ClusterLoginError, match="another port"):
         user_login(node)
+
+
+def test_the_session_of_a_user_stays_open_after_the_command_so_that_the_cluster_publishes_the_spot():
+    import time
+    from lib.dxtelnet import send_command_as_user
+    times = {}
+
+    async def run():
+        closed = asyncio.Event()
+
+        async def node(reader, writer):
+            writer.write(b"login: ")
+            await reader.readline()
+            writer.write(b"Hello\r\nIU1ABC de N0CALL dxspider >")
+            await reader.readline()
+            times["command"] = time.monotonic()
+            writer.write(b"dx\r\nDX de IU1ABC: 14074.0 IU1BOW FT8\r\nIU1ABC de N0CALL dxspider >")
+            await writer.drain()
+            await reader.read()                  # until the client closes the connection
+            times["closed"] = time.monotonic()
+            closed.set()
+
+        server = await asyncio.start_server(node, "127.0.0.1", 0)
+        port = server.sockets[0].getsockname()[1]
+        try:
+            await asyncio.wait_for(send_command_as_user("127.0.0.1", port, "IU1ABC", None, "dx 14074.0 IU1BOW FT8", 0.4), 20)
+            await asyncio.wait_for(closed.wait(), 5)
+        finally:
+            server.close()
+
+    asyncio.run(run())
+    assert times["closed"] - times["command"] >= 0.4

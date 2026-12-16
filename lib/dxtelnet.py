@@ -46,6 +46,9 @@ WAIT_PASS_OR_PROMPT = re.compile(rb"password:|dxspider >|(?:^|\n)[A-Z0-9/]+(?:-\
 
 
 PASSWORD_REFUSED = "The cluster did not accept the password."
+# DXSpider holds the spots of a user who is new on the node (not registered, no privileges) in a queue of the session and
+# publishes them when its cycle runs. A session closed at once loses them: it stays open for these seconds.
+SLUG_HOLD = 3
 
 
 class ClusterLoginError(Exception):
@@ -94,7 +97,7 @@ async def _read_until(reader, pattern, timeout=10):
         raise ClusterLoginError("The cluster did not answer.")
 
 
-async def send_command_as_user(host, port, call, password, command):
+async def send_command_as_user(host, port, call, password, command, hold=SLUG_HOLD):
     """Log in to the cluster with the callsign of a user, send one command in the name of that user, and return
     the answer. The cluster asks for a password only if the user has set one on the cluster: then the password is
     needed. It is sent to the cluster and never kept or written in the logs."""
@@ -117,6 +120,7 @@ async def send_command_as_user(host, port, call, password, command):
                                         if "sorry" in str(e).lower() else str(e))
         writer.write(command.encode('ascii') + b'\n')
         answer = await asyncio.wait_for(reader.readuntil_pattern(WAIT_FOR), timeout=10)
+        await asyncio.sleep(hold)       # the cluster publishes the spot while the session is open
         lines = answer.decode('utf-8', errors='replace').splitlines()
         return "\n".join(lines[:-1])   # the last line is the prompt
     finally:
