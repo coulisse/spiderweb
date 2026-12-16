@@ -21,7 +21,7 @@
 
 @media screen and (max-width: 768px) {
 	.text-responsive {
-		font-size: 12px;
+		font-size: 15px;
 	}
 
 	.badge-responsive {
@@ -85,7 +85,7 @@ span.search-callsign {
    The height of the rows is fixed; --spot-head is the header, 50 are the rows asked to the server. */
 .spots-wrap {
 	--spot-head: 26px;
-	--spot-row: 100px;   /* below lg: DX line, DE line and the comment, with targets for a finger */
+	--spot-row: 108px;   /* below lg: DX line, DE line and the comment, with targets for a finger */
 }
 
 @media screen and (min-width: 769px) {
@@ -104,7 +104,7 @@ span.search-callsign {
 /* below lg (phones, tablets): the DX, the DE and the comment in one cell, larger and spaced to be touched */
 @media screen and (max-width: 991.98px) {
 	#spotsTable {
-		font-size: 15px;
+		font-size: 17px;
 	}
 
 	#spotsTable td {
@@ -116,8 +116,8 @@ span.search-callsign {
 	#spotsTable .badge-responsive {
 		width: auto;
 		min-width: 4.2rem;
-		font-size: 0.85em;
-		padding: 0.5em 0.6em;
+		font-size: 0.9em;
+		padding: 0.5em 0.5em;
 	}
 
 	#spotsTable .spot-mode {
@@ -125,7 +125,7 @@ span.search-callsign {
 		margin-top: 0.35rem;
 		margin-left: 0 !important;
 		padding: 0.5em 0.6em;
-		font-size: 0.8em;
+		font-size: 0.85em;
 	}
 
 	.spot-line {
@@ -136,7 +136,7 @@ span.search-callsign {
 
 	.spot-tag {
 		min-width: 1.9rem;
-		font-size: 0.7em;
+		font-size: 0.8em;
 		font-weight: 600;
 		color: var(--bs-secondary-color);
 	}
@@ -165,7 +165,7 @@ span.search-callsign {
 	}
 
 	.spot-comment {
-		font-size: 0.8em;
+		font-size: 0.9em;
 		line-height: 1.25;
 		color: var(--bs-secondary-color);
 		display: -webkit-box;
@@ -173,6 +173,37 @@ span.search-callsign {
 		-webkit-box-orient: vertical;
 		overflow: hidden;
 		overflow-wrap: anywhere;
+	}
+}
+
+/* narrow phones: less space around the columns, so the larger text does not scroll sideways */
+@media screen and (max-width: 389.98px) {
+	#spotsTable {
+		font-size: 16px;
+	}
+
+	#spotsTable th,
+	#spotsTable td {
+		padding-left: 0.1rem;
+		padding-right: 0.1rem;
+	}
+
+	#spotsTable .badge-responsive {
+		min-width: 3.6rem;
+	}
+
+	.spot-tag {
+		min-width: 1.6rem;
+	}
+
+	.spot-tap {
+		min-width: 32px;
+	}
+
+	#spotsTable .img-flag {
+		width: 26px !important;
+		height: 17px !important;
+		padding: 2px;
 	}
 }
 
@@ -299,7 +330,7 @@ span.search-callsign {
 
 	.card-text {
 		display:block;
-		font-size: 80%;
+		font-size: 90%;
 		padding-left: 0.2em;
 	}
   }
@@ -552,6 +583,22 @@ span.search-callsign {
 
 	.chip {
 		min-height: 44px;
+		font-size: 1.05rem;
+	}
+
+	.filters-label {
+		font-size: 0.875rem;
+	}
+
+	.filters-search .ts-control,
+	.filters-search .ts-control input {
+		font-size: 1.05rem;
+	}
+
+	/* the small texts of the pages (help, errors, notes) */
+	.small,
+	small {
+		font-size: 0.95em;
 	}
 
 	.chip-removable {
