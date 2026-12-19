@@ -21,3 +21,6 @@ local/
 TODO.md
 local.old/
 static/bandplan.svg
+*.old
+*.OLD
+*.sv

@@ -1,0 +1,17 @@
+[Unit]
+Description=bjoern instance spiderweb (test)
+After=network.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+User=web
+Group=www-data
+Type=simple
+WorkingDirectory=/home/web/spiderweb_test
+# same application as wsgi.py, but on the port 5000 (the one the web server uses for the test site)
+ExecStart=/home/web/spiderweb_test/.venv/bin/python -c "import bjoern; from webapp import app; bjoern.listen(app, '127.0.0.1', 5000); bjoern.run()"
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

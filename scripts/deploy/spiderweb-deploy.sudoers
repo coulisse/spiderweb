@@ -1,0 +1,3 @@
+# lets the user web restart the two spiderweb services and update their unit files, and nothing else
+web ALL=(root) NOPASSWD: /usr/bin/systemctl start spiderweb, /usr/bin/systemctl stop spiderweb, /usr/bin/systemctl restart spiderweb, /usr/bin/systemctl start spiderweb-test, /usr/bin/systemctl stop spiderweb-test, /usr/bin/systemctl restart spiderweb-test, /usr/bin/systemctl daemon-reload
+web ALL=(root) NOPASSWD: /usr/bin/install -m 644 /home/web/spiderweb/scripts/deploy/spiderweb.service /etc/systemd/system/spiderweb.service, /usr/bin/install -m 644 /home/web/spiderweb_test/scripts/deploy/spiderweb-test.service /etc/systemd/system/spiderweb-test.service

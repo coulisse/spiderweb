@@ -1,0 +1,16 @@
+[Unit]
+Description=bjoern instance spiderweb (production)
+After=network.target mariadb.service
+Wants=mariadb.service
+
+[Service]
+User=web
+Group=www-data
+Type=simple
+WorkingDirectory=/home/web/spiderweb
+ExecStart=/home/web/spiderweb/.venv/bin/python /home/web/spiderweb/wsgi.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
