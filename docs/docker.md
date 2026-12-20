@@ -73,6 +73,35 @@ At startup, any default file missing from `local/cfg` (bands, modes, continents,
 > **Note:** The application reads all configuration (DB, user, password, telnet, etc.) from the file `/app/local/cfg/config.json`, which corresponds to `local/cfg/config.json` on your host machine.  
 > If you want to change database connection parameters or other options, edit this file directly in the `local` folder.
 
+**Example with Docker Compose and a healthcheck**
+
+The application answers `/ping` with `{"status": "ok"}`. The image is based on Alpine, where `nc` of busybox does not work for this, so the healthcheck uses `wget`:
+
+```yaml
+services:
+  spiderweb:
+    container_name: spiderweb
+    image: ghcr.io/coulisse/spiderweb:latest   # better a release tag, e.g. v3.0
+    volumes:
+      - spiderweb-local:/app/local   # configuration, logs and data; a local folder (./local:/app/local) works too
+    ports:
+      - '8080:8080'                  # external:internal
+    #depends_on:
+    #  - clusterdb                   # the name of your MariaDB container
+    #  - dxspider                    # the name of your DXSpider container
+    restart: unless-stopped
+    healthcheck:
+      # fails when /ping does not answer "ok"
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/ping | grep -q ok"]
+      interval: 60s
+      start_period: 15s
+      retries: 2
+      timeout: 10s
+
+volumes:
+  spiderweb-local:
+```
+
 #### 4. Connecting to MariaDB/MySQL from the container
 
 To run Spiderweb, the Docker container must be able to connect to a MariaDB/MySQL instance accessible over the network.

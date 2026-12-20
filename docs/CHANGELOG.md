@@ -19,7 +19,9 @@ This is a major release: the installation, the configuration and the login chang
 - security: the queries of the charts too use bound parameters; the values of `bands.json` and `continents.json` are never written in the SQL, and they must be numbers where numbers are expected
 - the download of the country file (cty) has a time limit, and a failed download no longer replaces the good file
 - a `websdr_url` that is not a text is reported in the administration page instead of causing an error
-- security: after login, redirect only to pages of the site
+- security: after login, redirect only to pages of the site (the check is now written in the form recognised by CodeQL, alert `py/url-redirection`)
+- charts: when the database cannot be reached (wrong parameters, or not started yet) the data are asked again after one minute instead of after the whole period (up to 24 hours); the providers replaced by a configuration reload stop their timers (issue #109)
+- Docker documentation: Compose example with a healthcheck (issue #110)
 - the configuration can be edited with a form in the administration page (all the parameters, the menu with add, remove and reorder); it works with poor `config.json` files without adding keys, keeps the unknown keys and hides the passwords; the JSON editor is still there (tab *Advanced*)
 - accessibility and SEO (Lighthouse, from 89-94 to 100 on almost every page): a `<main>` landmark in every page, names for the selects, `aria-invalid` only on the wrong fields, the rules of the password are always a list, the close link of the callsign list is a button, colors with a contrast of at least 4.5:1 (links, outlined buttons, `code`, badges, rules of the password)
 - the button of the sound for the new spots is in the menu bar of every page (it was only in the spot list, so the menu changed from page to page)

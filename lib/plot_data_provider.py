@@ -48,6 +48,7 @@ class BaseDataProvider:
     """
 
     REFRESH_SECONDS = 15 * 60
+    RETRY_SECONDS = 60      # after a failed refresh (database not reachable yet) do not wait for the whole period
     RESPONSE_KEY = "data"
 
     # constructor: you have to pass logger, continent list and bands (for frequencies)
@@ -60,24 +61,42 @@ class BaseDataProvider:
         self.bands = bands
         self.glb_data = {}
         self.glb_last_refresh = None
+        self._timer = None
+        self._stopped = False
         self.refresh()
         self.logger.info("Class: %s init end", self.__class__.__name__)
 
     def _build(self):
         raise NotImplementedError
 
+    def _query_ok(self):
+        """Raises if the last query did not run, so that the refresh keeps the data and is retried soon."""
+        if getattr(self.qm, "failed", False) is True:
+            raise RuntimeError("the database query failed")
+
+    def stop(self):
+        """Stops the periodic refresh (the provider has been replaced by a new one)."""
+        self._stopped = True
+        if self._timer is not None:
+            self._timer.cancel()
+
     # refresh is used to refetch data from db and store in memory
     def refresh(self):
+        if self._stopped:
+            return
         self.logger.info("Class: %s refresh data", self.__class__.__name__)
+        delay = self.REFRESH_SECONDS
         try:
             self.glb_data = self._build()
             self.glb_last_refresh = time.time()
         except Exception:
             self.logger.exception("Class: %s refresh failed, keeping the previous data", self.__class__.__name__)
+            delay = min(self.RETRY_SECONDS, self.REFRESH_SECONDS)
         finally:
-            timer = threading.Timer(self.REFRESH_SECONDS, self.refresh)
-            timer.daemon = True  # does not keep the process alive
-            timer.start()
+            if not self._stopped:
+                self._timer = threading.Timer(delay, self.refresh)
+                self._timer.daemon = True  # does not keep the process alive
+                self._timer.start()
 
     # return data to the caller
     def get_data(self):
@@ -117,6 +136,7 @@ class ContinentsBandsProvider(BaseDataProvider):
 
         self.logger.debug("%s %s", qry_string, params)
         self.qm.qry(qry_string, params)
+        self._query_ok()
         data = self.qm.get_data()
         if len(data) == 0:
             self.logger.warning("no data found")
@@ -257,6 +277,7 @@ class SpotsPerMounthProvider(BaseDataProvider):
 			"""
         self.logger.debug(qry_string)
         self.qm.qry(qry_string)
+        self._query_ok()
         data = self.qm.get_data()
         if len(data) == 0:
             self.logger.warning("no data found")
@@ -302,6 +323,7 @@ class SpotsTrend(BaseDataProvider):
 		"""
         self.logger.debug(qry_string)
         self.qm.qry_pd(qry_string)
+        self._query_ok()
         df = self.qm.get_data()
 
         self.logger.info("query done")
@@ -367,6 +389,7 @@ class HourBand(BaseDataProvider):
 
         self.logger.debug("%s %s", qry_string, params)
         self.qm.qry(qry_string, params)
+        self._query_ok()
         data = self.qm.get_data()
         if len(data) == 0:
             self.logger.warning("no data found")
@@ -412,6 +435,7 @@ class WorldDxSpotsLive(BaseDataProvider):
 
         self.logger.debug(qry_string)
         self.qm.qry(qry_string)
+        self._query_ok()
         data = self.qm.get_data()
         row_headers = self.qm.get_headers()
         if len(data) == 0:

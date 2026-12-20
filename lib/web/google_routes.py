@@ -13,7 +13,7 @@ from lib.forms import CallsignForm, SetPasswordForm
 from lib.settings import MAX_PENDING, google_login, google_login_enabled, registration_mode
 from lib.user_manager import ACTIVE, PENDING
 from lib.util import is_local_path
-from lib.web.auth_routes import WAITING, CREATED, callsign_problem, new_account_status, second_step
+from lib.web.auth_routes import WAITING, CREATED, _safe_next, callsign_problem, new_account_status, second_step
 
 PROVIDER = "google"
 DISCOVERY = "https://accounts.google.com/.well-known/openid-configuration"
@@ -71,7 +71,7 @@ def _signed_in(ctx, user, next_page=None):
     login_user(user)
     ctx.logger.info(f"User {user.username} logged in with Google.")
     flash(f'Logged in as {user.username}.', 'success')
-    return redirect(next_page if is_local_path(next_page) else url_for('spots'))
+    return redirect(_safe_next(next_page))
 
 
 def _complete_registration(ctx, identity, form):

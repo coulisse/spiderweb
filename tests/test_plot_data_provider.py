@@ -110,3 +110,40 @@ def test_the_queries_of_the_charts_never_contain_a_value_of_the_files():
     for sql, params in qm.calls:
         assert "OR 1=1" not in sql and sql.count("?") == len(params)
         assert 'a" OR 1=1 --' in params
+
+
+def test_a_failed_refresh_is_retried_soon_not_after_the_whole_period(monkeypatch):
+    delays = []
+
+    class FakeTimer:
+        def __init__(self, delay, fn):
+            delays.append(delay)
+            self.daemon = False
+
+        def start(self):
+            pass
+
+        def cancel(self):
+            pass
+
+    monkeypatch.setattr(pdp.threading, "Timer", FakeTimer)
+    FakeProvider([Boom("db down")])
+    FakeProvider([{"a": 1}])
+    assert delays == [FakeProvider.RETRY_SECONDS, FakeProvider.REFRESH_SECONDS]
+
+
+def test_a_query_that_did_not_run_is_an_error_of_the_refresh():
+    class Qm:
+        failed = True
+
+    provider = FakeProvider([{"a": 1}])
+    provider.qm = Qm()
+    with pytest.raises(RuntimeError):
+        provider._query_ok()
+
+
+def test_a_stopped_provider_does_not_refresh_again():
+    provider = FakeProvider([{"a": 1}, {"a": 2}])
+    provider.stop()
+    provider.refresh()
+    assert provider.get_data()["things"] == {"a": 1}

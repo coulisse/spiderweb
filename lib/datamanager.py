@@ -9,6 +9,9 @@ from lib.cty import prefix_table
 from lib.plot_data_provider import ContinentsBandsProvider, SpotsPerMounthProvider, SpotsTrend, HourBand, WorldDxSpotsLive
 from lib.qry_builder import query_build, query_build_callsign, query_build_callsing_list
 
+PROVIDERS = ("heatmap_cbp", "bar_graph_spm", "line_graph_st", "bubble_graph_hb", "geo_graph_wdsl")
+
+
 class DataManager:
     """Manages various data objects and query functionalities."""
     def __init__(self, logger, config):
@@ -87,8 +90,11 @@ class DataManager:
         self.logger.info("Initializing data objects...")
         new = self._build_data_objects()
         old_qm = self.qm
+        old_providers = [getattr(self, n) for n in PROVIDERS if getattr(self, n) is not None]
         for name, value in new.items():
             setattr(self, name, value)
+        for provider in old_providers:
+            provider.stop()     # its timer would go on for ever, on a closed connection
         if old_qm is not None:
             try:
                 old_qm.close()

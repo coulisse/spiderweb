@@ -1,5 +1,6 @@
 """Login, logout, password change and request of an account."""
 import time
+from urllib.parse import urlparse
 
 import flask
 from flask import render_template, redirect, url_for, flash, request, session
@@ -15,6 +16,16 @@ WAITING = 'Request received. An administrator will approve your account: you can
 CREATED = 'Account created. You can log in now.'
 
 
+def _safe_next(target):
+    """The page to go to after the login: the requested one only if it is a path of this site."""
+    # the urlparse test is the one CodeQL knows as a guard of the redirect; is_local_path covers what it misses
+    if target and is_local_path(target):
+        parsed = urlparse(target)
+        if not parsed.netloc and not parsed.scheme:
+            return target
+    return url_for('spots')
+
+
 def logged_in(ctx, user, next_page=None):
     login_user(user)
     ctx.logger.info(f"User {user.username} logged in successfully.")
@@ -22,7 +33,7 @@ def logged_in(ctx, user, next_page=None):
     if user.must_change_password:
         return redirect(url_for('change_password'))
     next_page = next_page or request.args.get('next')
-    return redirect(next_page if is_local_path(next_page) else url_for('spots'))
+    return redirect(_safe_next(next_page))
 
 
 MFA_SESSION = "mfa_pending"     # who has passed the first step (password or Google) and has to enter the code

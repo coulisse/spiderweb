@@ -18,6 +18,7 @@ class query_manager:
         self.__data = dict()
         self.__row_headers = dict()
         self.__engine = None
+        self.failed = False   # True when the last query did not run: the providers of the charts retry soon
 
         try:
             self.__engine = create_engine(
@@ -52,7 +53,9 @@ class query_manager:
     def qry(self, qs, params=()):
         self.__data = dict()
         self.__row_headers = dict()
+        self.failed = False
         if self.__engine is None:
+            self.failed = True
             logger.error("No DB engine available! Cannot execute query.")
             self.__data = []
             self.__row_headers = []
@@ -63,6 +66,7 @@ class query_manager:
                 self.__data = [tuple(row) for row in result.fetchall()]
                 self.__row_headers = list(result.keys())
         except Exception as e2:
+            self.failed = True
             logger.error(e2)
 
     def get_data(self):
@@ -75,11 +79,14 @@ class query_manager:
     def qry_pd(self, qs):
         self.__data = pd.DataFrame()
         self.__row_headers = dict()
+        self.failed = False
         if self.__engine is None:
+            self.failed = True
             logger.error("No DB engine available! Cannot execute query_pd.")
             self.__row_headers = []
             return
         try:
             self.__data = pd.read_sql(qs, con=self.__engine)
         except Exception as e2:
+            self.failed = True
             logger.error(e2)
