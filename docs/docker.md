@@ -81,7 +81,7 @@ The application answers `/ping` with `{"status": "ok"}`. The image is based on A
 services:
   spiderweb:
     container_name: spiderweb
-    image: ghcr.io/coulisse/spiderweb:latest   # better a release tag, e.g. v3.0
+    image: ghcr.io/coulisse/spiderweb:latest   # better a release tag, e.g. v3.0.1
     volumes:
       - spiderweb-local:/app/local   # configuration, logs and data; a local folder (./local:/app/local) works too
     ports:
