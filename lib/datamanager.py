@@ -1,5 +1,6 @@
 import json
 import threading
+import time
 
 import lib.constants as CONST
 from lib.spotmode import spot_mode, exclusive_modes
@@ -35,6 +36,9 @@ class DataManager:
 
     def _init_reload_state(self):
         """The state of the reload of the data objects that runs in the background."""
+        self._status_lock = threading.Lock()
+        self._status = False
+        self._status_at = None
         self._reload_lock = threading.Lock()
         self._reload_again = False
         self.reloading = False
@@ -101,7 +105,20 @@ class DataManager:
                 self.logger.info("Existing query_manager instance closed.")
             except Exception as e:
                 self.logger.warning(f"Failed to gracefully close existing query_manager: {e}")
+        self._status_at = None
         self.logger.info("Data objects initialized.")
+
+    DB_STATUS_SECONDS = 10      # every visitor asks: the database is not asked more often than this
+
+    def database_connected(self):
+        """True if the database answers; the answer is kept for a few seconds."""
+        with self._status_lock:
+            now = time.monotonic()
+            if self._status_at is None or now - self._status_at >= self.DB_STATUS_SECONDS:
+                qm = self.qm
+                self._status = bool(qm is not None and qm.ping())
+                self._status_at = now
+            return self._status
 
     def reload_in_background(self):
         """Initializes the data objects again in a thread, so that who asks does not wait.

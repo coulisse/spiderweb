@@ -91,6 +91,7 @@
 						<li class="nav-item"><a class="nav-link" href="/login">Login</a></li>
 						{% endif %}
 					</ul>
+					<span id="db-status" class="badge rounded-pill text-bg-secondary me-2 mb-2 mb-xl-0 fw-normal" role="status" aria-live="polite" title="Connection of the site to the cluster database">Live Feed: <span id="db-status-text">checking</span></span>
 					{% block navtools %}
 					<button type="button" id="btn-sound" class="btn btn-link nav-link px-2 text-white-50" aria-label="sound for new spots" aria-pressed="false" title="Sound for new spots: off">
 						<i class="bi-volume-mute-fill fs-5"></i>

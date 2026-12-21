@@ -69,6 +69,18 @@ class query_manager:
             self.failed = True
             logger.error(e2)
 
+    def ping(self):
+        """True if the database answers. It does not touch the data of the last query."""
+        if self.__engine is None:
+            return False
+        try:
+            with self.__engine.connect() as cnx:
+                cnx.exec_driver_sql("SELECT 1")
+            return True
+        except Exception as e:
+            logger.warning(f"Database not reachable: {e}")
+            return False
+
     def get_data(self):
         return self.__data
 

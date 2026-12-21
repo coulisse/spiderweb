@@ -78,6 +78,18 @@ def build_spec(version, title, server_url, bands=(), modes=(), continents=()):
                                 "schema": {"type": "object", "properties": {"status": {"type": "string", "enum": ["ok"]}}},
                                 "example": {"status": "ok"}}}}},
             }},
+            "/status": {"get": {
+                "tags": ["Status"], "operationId": "status",
+                "summary": "Can the site reach its database?",
+                "description": ("Says if the database of the cluster answers. The answer is kept for a few seconds, "
+                                "so it can be asked often; the menu bar of the site asks it every 30 seconds."),
+                "responses": {
+                    "200": {"description": "State of the database",
+                            "content": {"application/json": {
+                                "schema": {"type": "object", "properties": {
+                                    "database": {"type": "string", "enum": ["connected", "disconnected"]}}},
+                                "example": {"database": "connected"}}}}},
+            }},
             "/callsign": {"get": {
                 "tags": ["Callsigns"], "operationId": "callsign",
                 "summary": "Country of a callsign",

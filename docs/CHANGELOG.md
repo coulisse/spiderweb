@@ -3,6 +3,7 @@ Date: unreleased
 Release: next
 
 **CHANGES**
+- the menu bar shows the state of the connection to the database (*Live Feed: CONNECTED / DISCONNECTED*), checked every 30 seconds with the new `GET /status` (cached for 10 seconds, documented in the API) (suggestion in issue #109)
 - Docker: the main settings can be given as environment variables (`SPIDERWEB_DB_*`, `SPIDERWEB_TELNET_*`, `SPIDERWEB_INTERVAL`, `SPIDERWEB_CLUSTER_CALLSIGN`, `SPIDERWEB_CLUSTER_EMAIL`, `SPIDERWEB_ADMINPASSWORD`): they override `config.json` and are saved in it, their fields are read-only in the administration page, and the password of `admin` set by the environment cannot be changed from the web (issue #108). See [docs/docker.md](docker.md)
 
 ---

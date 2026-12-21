@@ -22,6 +22,11 @@ def register_routes(app, ctx, csrf):
         """Is the site alive? No database, no configuration and no session are touched, so a monitor can ask often."""
         return json_response({"status": "ok"})
 
+    @app.route("/status", methods=["GET"])
+    def status():
+        """Can the site read the spots? It is the database that the indicator of the menu bar shows."""
+        return json_response({"database": "connected" if ctx.data_manager.database_connected() else "disconnected"})
+
     @app.route("/openapi.json", methods=["GET"])
     def openapi_json():
         return json_response(ctx.openapi_spec())

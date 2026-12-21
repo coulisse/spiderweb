@@ -274,3 +274,26 @@ if (document.getElementById('btn-sound')) {
 	document.addEventListener('pointerdown', () => { if (sound_enabled()) get_audio(); });
 	document.getElementById('btn-sound').addEventListener('click', toggle_sound);
 }
+
+
+// state of the connection to the database, in the menu bar: asked every 30 seconds
+function show_db_status(connected) {
+	const badge = document.getElementById('db-status');
+	badge.classList.toggle('text-bg-success', connected === true);
+	badge.classList.toggle('text-bg-danger', connected === false);
+	badge.classList.toggle('text-bg-secondary', connected === null);
+	document.getElementById('db-status-text').textContent =
+		connected === null ? 'unknown' : (connected ? 'CONNECTED' : 'DISCONNECTED');
+}
+
+function check_db_status() {
+	fetch('/status', { cache: 'no-store' })
+		.then(response => response.json())
+		.then(data => show_db_status(data.database === 'connected'))
+		.catch(() => show_db_status(null)); // the site itself does not answer
+}
+
+if (document.getElementById('db-status')) {
+	check_db_status();
+	setInterval(check_db_status, 30000);
+}

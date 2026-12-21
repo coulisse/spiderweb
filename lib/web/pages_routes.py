@@ -12,7 +12,7 @@ import lib.constants as CONST
 
 # pages that must not be in the sitemap
 SITEMAP_EXCLUDE = ('/sitemap.xml', '/admin', '/service-worker.js', '/change_password', '/login', '/logout',
-                   '/register', '/callsign', '/offline.html', '/world.json', '/callsign.html', '/ping')
+                   '/register', '/callsign', '/offline.html', '/world.json', '/callsign.html', '/ping', '/status')
 
 
 def register_routes(app, ctx):

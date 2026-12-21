@@ -51,6 +51,9 @@ class FakeData:
     reloading = False
     reload_error = None
 
+    def database_connected(self):
+        return True
+
     def reload_in_background(self):
         self.reinitialised = True
 
@@ -541,7 +544,7 @@ def test_every_documented_route_exists_and_no_json_route_is_missing(app, client)
     assert documented <= real
     # the JSON routes of the site: the pages and the administration are not part of the API
     api_endpoints = {"spotlist", "find_callsign_api", "get_heatmap_data", "get_dx_spots_per_month", "get_dx_spots_trend",
-                     "get_dx_hour_band", "get_world_dx_spots_live", "ping"}
+                     "get_dx_hour_band", "get_world_dx_spots_live", "ping", "status"}
     api_routes = {(rule.rule, method) for rule in app.url_map.iter_rules() if rule.endpoint in api_endpoints
                   for method in rule.methods - {"HEAD", "OPTIONS"}}
     assert api_routes == documented
@@ -938,3 +941,19 @@ def test_the_web_cannot_change_the_admin_password_when_the_environment_sets_it(c
     # the other administrators are not affected
     client.post("/admin/update_user_password/iu1adm", data={"new_password_for_iu1adm": "another-long-passphrase-77"})
     assert services["user_manager"].verify_user("iu1adm", "another-long-passphrase-77")
+
+
+def test_status_says_if_the_database_answers_without_login(client, services):
+    services["data_manager"].database_connected = lambda: True
+    response = client.get("/status")
+    assert response.status_code == 200 and response.get_json() == {"database": "connected"}
+    assert response.headers["Cache-Control"] == "no-store" and "Set-Cookie" not in response.headers
+    services["data_manager"].database_connected = lambda: False
+    assert client.get("/status").get_json() == {"database": "disconnected"}
+    assert "/status" not in client.get("/sitemap.xml").get_data(as_text=True)
+    assert "/status" in client.get("/openapi.json").get_json()["paths"]
+
+
+def test_the_menu_bar_has_the_connection_indicator(client):
+    page = client.get("/").get_data(as_text=True)
+    assert 'id="db-status"' in page
