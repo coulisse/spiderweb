@@ -6,6 +6,8 @@ import flask
 from flask import render_template, redirect, url_for, flash, request, session
 from flask_login import login_user, logout_user, login_required, current_user
 
+import lib.constants as CONST
+from lib import env_config
 from lib.forms import LoginForm, ChangePasswordForm, RegisterForm
 from lib.callsign import clean_callsign, known_prefix, valid_callsign, valid_email
 from lib.settings import MAX_PENDING, registration_mode
@@ -163,6 +165,9 @@ def _password_routes(app, ctx):
     @app.route('/change_password', methods=['GET', 'POST'])
     @login_required
     def change_password():
+        if current_user.username == CONST.DEFAULT_ADMIN_USERNAME and env_config.admin_password() is not None:
+            flash(f'The password of {current_user.username} is set by the environment: it cannot be changed here.', 'info')
+            return redirect(url_for('spots'))
         form = ChangePasswordForm()
         form.current_username = current_user.username
         if form.validate_on_submit():

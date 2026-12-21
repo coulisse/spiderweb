@@ -5,6 +5,7 @@ import tempfile
 
 import lib.constants as CONST
 from lib.config_schema import validate_config
+from lib import env_config
 
 
 class AppConfig:
@@ -14,6 +15,7 @@ class AppConfig:
     def __init__(self, logger):
         self.logger = logger
         self.cfg = self._load_config()
+        self._apply_environment()
 
     def _read(self, path):
         with open(path) as json_data_file:
@@ -47,8 +49,19 @@ class AppConfig:
             pass
         return cfg  # nothing better: the errors are in the log
 
+    def _apply_environment(self):
+        """The environment variables win over the file and are saved in it, when they change something."""
+        if self.cfg is None:
+            return
+        with_env = env_config.apply(self.cfg)
+        if with_env != self.cfg:
+            self.logger.info("Configuration set by environment variables: %s", ", ".join(sorted(env_config.locked_keys())))
+            if not self.save_config(with_env):
+                self.cfg = with_env
+
     def save_config(self, new_cfg_data):
         """Saves a valid configuration, keeping the previous one as a backup. Returns True when saved."""
+        new_cfg_data = env_config.apply(new_cfg_data)    # what the environment sets cannot be changed from the page
         errors = validate_config(new_cfg_data)
         if errors:
             self.logger.error("Configuration refused: %s", "; ".join(errors))

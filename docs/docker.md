@@ -102,6 +102,35 @@ volumes:
   spiderweb-local:
 ```
 
+**Configuration with environment variables**
+
+Instead of (or together with) the administration page, the main settings can be given as environment variables:
+
+| Variable | Setting in `config.json` |
+|---|---|
+| `SPIDERWEB_DB_HOSTNAME`, `SPIDERWEB_DB_NAME`, `SPIDERWEB_DB_USER`, `SPIDERWEB_DB_PASSWORD` | `mysql.host`, `mysql.db`, `mysql.user`, `mysql.passwd` |
+| `SPIDERWEB_INTERVAL` (`SPIDERWEB_INTERVALL` is accepted too) | `timer.interval` (ms) |
+| `SPIDERWEB_CLUSTER_CALLSIGN`, `SPIDERWEB_CLUSTER_EMAIL` | `mycallsign`, `mail` |
+| `SPIDERWEB_TELNET_HOST`, `SPIDERWEB_TELNET_PORT`, `SPIDERWEB_TELNET_USER`, `SPIDERWEB_TELNET_PASSWORD` | `telnet.telnet_host`, `telnet.telnet_port`, `telnet.telnet_user`, `telnet.telnet_password` |
+| `SPIDERWEB_ADMINPASSWORD` | the password of the user `admin` (at least 15 characters, see the password rules) |
+
+- A variable that is set **overrides** the value in `config.json` at every start, and the value is **also written** in `local/cfg/config.json` (it is created if missing). If you remove the variable later, the file keeps the last value and you can change it from the administration page.
+- While a variable is set, its field in the administration page is read-only, and it cannot be changed from the JSON editor either.
+- With `SPIDERWEB_ADMINPASSWORD` the user `admin` gets that password at every start (without being asked to change it), and its password cannot be changed from the web interface. Other administrators can still be added and manage their passwords as usual. A password that does not respect the rules is ignored (see the log).
+- A value that is not valid (e.g. a port out of range) is ignored and logged. The other settings (menu, registration, Google...) are managed in the web interface.
+
+```yaml
+services:
+  spiderweb:
+    image: ghcr.io/coulisse/spiderweb:latest
+    environment:
+      SPIDERWEB_DB_HOSTNAME: clusterdb
+      SPIDERWEB_DB_NAME: dxcluster
+      SPIDERWEB_DB_USER: spiderweb
+      SPIDERWEB_DB_PASSWORD: change-me
+      SPIDERWEB_ADMINPASSWORD: a-long-and-unusual-passphrase
+```
+
 #### 4. Connecting to MariaDB/MySQL from the container
 
 To run Spiderweb, the Docker container must be able to connect to a MariaDB/MySQL instance accessible over the network.

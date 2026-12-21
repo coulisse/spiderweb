@@ -129,6 +129,7 @@ def _setup_login(app, ctx):
         return ctx.user_manager.get_user_by_id(user_id)
 
     ctx.user_manager.ensure_admin(CONST.DEFAULT_ADMIN_USERNAME, CONST.DEFAULT_ADMIN_PASSWORD)
+    ctx.user_manager.apply_admin_password_from_environment(CONST.DEFAULT_ADMIN_USERNAME, ctx.logger)
 
     @app.before_request
     def force_password_change():

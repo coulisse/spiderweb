@@ -921,3 +921,20 @@ def test_ping_says_that_the_site_is_alive_without_login_and_without_caching(clie
     assert client.head("/ping").status_code == 200
     assert "/ping" not in client.get("/sitemap.xml").get_data(as_text=True)
     assert "/ping" in client.get("/openapi.json").get_json()["paths"]
+
+
+def test_the_web_cannot_change_the_admin_password_when_the_environment_sets_it(client, services, monkeypatch):
+    services["user_manager"].update_user_password("admin", GOOD_PASSWORD)    # the default administrator exists already
+    make_user(services, "iu1adm", "admin")
+    monkeypatch.setenv("SPIDERWEB_ADMINPASSWORD", "a-long-and-unusual-passphrase-42")
+    login(client, "admin")
+    response = client.get("/change_password")
+    assert response.status_code == 302 and "change_password" not in response.headers["Location"]
+    page = client.get("/admin").get_data(as_text=True)
+    assert "set by an environment variable" in page.lower()
+    # the same refusal for the route of the administration page
+    client.post("/admin/update_user_password/admin", data={"new_password_for_admin": "another-long-passphrase-77"})
+    assert services["user_manager"].verify_user("admin", GOOD_PASSWORD)
+    # the other administrators are not affected
+    client.post("/admin/update_user_password/iu1adm", data={"new_password_for_iu1adm": "another-long-passphrase-77"})
+    assert services["user_manager"].verify_user("iu1adm", "another-long-passphrase-77")

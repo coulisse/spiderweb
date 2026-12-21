@@ -239,7 +239,7 @@ def posted_menu_rows(form):
             if (r.get("label") or "").strip() or (r.get("link") or "").strip()]
 
 
-def sections(cfg, form=None, problems=None):
+def sections(cfg, form=None, problems=None, locked=()):
     """What the template shows: the fields of each section with their value (stored, or posted) and problem."""
     problems = problems or {}
     result = []
@@ -255,6 +255,6 @@ def sections(cfg, form=None, problems=None):
             else:
                 value = _effective(field, cfg)
             fields.append({"field": field, "name": field.name, "value": value, "problem": problems.get(field.key),
-                           "present": _present(cfg, field.path)})
+                           "present": _present(cfg, field.path), "locked": field.key in locked})
         result.append({"title": title, "fields": fields})
     return result

@@ -92,6 +92,9 @@
                                 {% else %}Off{% endif %}</td>
                             <td>
                                 <div class="d-flex flex-wrap gap-2 justify-content-center">
+                                    {% if admin_password_locked and user.username == admin_username %}
+                                    <span class="form-text flex-grow-1">Password set by an environment variable.</span>
+                                    {% else %}
                                     <form method="POST" action="{{ url_for('admin_update_user_password', username=user.username) }}" class="flex-grow-1">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                                         <div class="input-group">
@@ -99,6 +102,7 @@
                                             <button type="submit" class="btn btn-warning btn-sm">Change Pass</button>
                                         </div>
                                     </form>
+                                    {% endif %}
                                     <form method="POST" action="{{ url_for('admin_update_user_profile', username=user.username) }}" class="flex-grow-1">
                                         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}" />
                                         <div class="input-group">
@@ -171,14 +175,15 @@
         {% for choice in field.choices %}<option value="{{ choice }}"{% if choice == item.value %} selected{% endif %}>{{ choice }}</option>{% endfor %}
     </select>
     {% elif field.kind == 'int' or field.kind == 'port' %}
-    <input class="form-control{{ invalid }}" type="number" inputmode="numeric" id="{{ item.name }}" name="{{ item.name }}" value="{{ item.value }}" min="{{ field.minimum }}" max="{{ field.maximum }}" step="1"{% if field.always %} required{% endif %}>
+    <input class="form-control{{ invalid }}" type="number" inputmode="numeric" id="{{ item.name }}" name="{{ item.name }}" value="{{ item.value }}" min="{{ field.minimum }}" max="{{ field.maximum }}" step="1"{% if field.always %} required{% endif %}{% if item.locked %} disabled{% endif %}>
     {% elif field.kind == 'secret' %}
-    <input class="form-control{{ invalid }}" type="password" id="{{ item.name }}" name="{{ item.name }}" value="{{ item.value }}" autocomplete="new-password" maxlength="{{ field.maxlength }}">
+    <input class="form-control{{ invalid }}" type="password" id="{{ item.name }}" name="{{ item.name }}" value="{{ item.value }}" autocomplete="new-password" maxlength="{{ field.maxlength }}"{% if item.locked %} disabled{% endif %}>
     {% else %}
-    <input class="form-control{{ invalid }}" type="text" id="{{ item.name }}" name="{{ item.name }}" value="{{ item.value }}" maxlength="{{ field.maxlength }}"{% if field.kind == 'url' %} inputmode="url"{% endif %}{% if field.always %} required{% endif %} autocomplete="off" spellcheck="false">
+    <input class="form-control{{ invalid }}" type="text" id="{{ item.name }}" name="{{ item.name }}" value="{{ item.value }}" maxlength="{{ field.maxlength }}"{% if field.kind == 'url' %} inputmode="url"{% endif %}{% if field.always %} required{% endif %} autocomplete="off" spellcheck="false"{% if item.locked %} disabled{% endif %}>
     {% endif %}
     {% endif %}
     {% if item.problem %}<div class="invalid-feedback d-block">{{ item.problem }}</div>{% endif %}
+    {% if item.locked %}<div class="form-text">Set by an environment variable: it cannot be changed here.</div>{% endif %}
     {% if field.help %}<div class="form-text">{{ field.help }}</div>{% endif %}
 </div>
 {% endmacro %}

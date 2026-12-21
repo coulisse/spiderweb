@@ -3,7 +3,8 @@ import json
 
 from flask import render_template, request, current_app
 
-from lib import config_form
+import lib.constants as CONST
+from lib import config_form, env_config
 from lib.config_schema import mask_secrets
 from lib.forms import UserForm
 from lib.settings import PENDING_DAYS
@@ -62,7 +63,7 @@ class AppContext:
         problems = problems or {}
         self.user_manager.purge_pending(PENDING_DAYS * 86400)
         return render_template('admin.html',
-                               config_sections=config_form.sections(cfg or {}, form, problems),
+                               config_sections=config_form.sections(cfg or {}, form, problems, env_config.locked_keys()),
                                menu_rows=config_form.posted_menu_rows(form) if form is not None else config_form.menu_rows(cfg or {}),
                                menu_problems={k: v for k, v in problems.items() if k.startswith("menu.")},
                                config_errors=others or [],
@@ -72,6 +73,8 @@ class AppContext:
                                registrations=self.user_manager.pending_users(),
                                menu_list=cfg["menu"]["menu_list"] if cfg else [],
                                cfg=json.dumps(mask_secrets(cfg) if cfg else cfg, indent=2),
+                               admin_password_locked=env_config.admin_password() is not None,
+                               admin_username=CONST.DEFAULT_ADMIN_USERNAME,
                                visits=len(self.data_manager.visits))
 
     def openapi_spec(self):

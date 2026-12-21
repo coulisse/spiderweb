@@ -120,7 +120,7 @@ then restart the application (for example `sudo systemctl restart spiderweb`). W
 
 All your settings are in `local/cfg/config.json`. The `local` folder is created at the first start of the application: until you save your configuration, the values of `local/cfg/config.json.template` are used.
 
-Spiderweb is configured from the web, with the **administration page**.
+Spiderweb is configured from the web, with the **administration page**. With Docker the main settings (database, telnet, administrator password) can also be given as environment variables: see [docs/docker.md](docs/docker.md).
 
 #### Administration page
 

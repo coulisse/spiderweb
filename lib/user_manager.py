@@ -17,6 +17,9 @@ import time
 from flask_login import UserMixin
 from werkzeug.security import generate_password_hash, check_password_hash
 
+from lib import env_config
+from lib.password_policy import check_password
+
 logger = logging.getLogger(__name__)
 
 USER_DB_FILE = 'local/data/users.db'
@@ -217,6 +220,26 @@ class UserManager:
         success, message = self.add_user(username, password, "admin", must_change_password=True)
         if not success:
             logger.error(f"Error creating default admin user: {message}")
+
+    def apply_admin_password_from_environment(self, username, log=logger):
+        """With SPIDERWEB_ADMINPASSWORD set, that is the password of the administrator and it is not asked to change.
+
+        A password that the policy refuses is ignored. It is stored only if it differs from the current one."""
+        password = env_config.admin_password()
+        if password is None:
+            return
+        reason = check_password(password, username)
+        if reason:
+            log.error("%s ignored: %s", env_config.ADMIN_PASSWORD_VAR, reason)
+            return
+        user = self.get_user_by_username(username)
+        if user is None:
+            self.add_user(username, password, "admin")
+        elif not (user.has_password and check_password_hash(user.password_hash, password)):
+            self.update_user_password(username, password)
+        else:
+            self._update(username, "must_change_password = ?", (0,), "Admin user not found", "")
+        log.info("Password of '%s' set by %s.", username, env_config.ADMIN_PASSWORD_VAR)
 
     def _update(self, username, assignments, values, missing, ok):
         with self._db() as db:

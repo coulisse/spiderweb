@@ -1,4 +1,12 @@
 ### Change log
+Date: unreleased
+Release: next
+
+**CHANGES**
+- Docker: the main settings can be given as environment variables (`SPIDERWEB_DB_*`, `SPIDERWEB_TELNET_*`, `SPIDERWEB_INTERVAL`, `SPIDERWEB_CLUSTER_CALLSIGN`, `SPIDERWEB_CLUSTER_EMAIL`, `SPIDERWEB_ADMINPASSWORD`): they override `config.json` and are saved in it, their fields are read-only in the administration page, and the password of `admin` set by the environment cannot be changed from the web (issue #108). See [docs/docker.md](docker.md)
+
+---
+
 Date: 20/12/2026
 Release: v3.0.1
 

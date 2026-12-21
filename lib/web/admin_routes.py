@@ -4,7 +4,8 @@ import json
 from flask import redirect, url_for, flash, request, jsonify
 from flask_login import login_required, current_user
 
-from lib import config_form
+import lib.constants as CONST
+from lib import config_form, env_config
 from lib.config_schema import validate_config, restore_secrets
 from lib.forms import UserForm
 from lib.password_policy import check_password
@@ -82,6 +83,9 @@ def _user_routes(app, ctx):
     @admin_required
     def admin_update_user_password(username):
         new_password = request.form.get('new_password_for_' + username)
+        if username == CONST.DEFAULT_ADMIN_USERNAME and env_config.admin_password() is not None:
+            flash(f'The password of {username} is set by the environment: it cannot be changed here.', 'danger')
+            return redirect(url_for('admin_dashboard'))
         reason = check_password(new_password, username) if new_password else None
         if reason:
             flash(reason, 'danger')
