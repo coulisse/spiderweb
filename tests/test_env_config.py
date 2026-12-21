@@ -9,7 +9,8 @@ from lib import env_config, user_manager as user_manager_module
 from lib.appconfig import AppConfig
 from lib.user_manager import UserManager
 
-TEMPLATE = json.load(open(CONST.CFG_JSON_TEMPLATE))
+with open("cfg/config.json.template") as f:
+    TEMPLATE = json.load(f)
 STRONG = "a-long-and-unusual-passphrase-42"
 
 
@@ -40,6 +41,7 @@ def test_a_value_that_is_not_valid_is_ignored(environ):
 def cfg_dir(tmp_path, monkeypatch):
     path = tmp_path / "config.json"
     monkeypatch.setattr(CONST, "CFG_JSON", str(path))
+    monkeypatch.setattr(CONST, "CFG_JSON_TEMPLATE", "cfg/config.json.template")
     monkeypatch.setattr(AppConfig, "BACKUP", str(path) + ".bak")
     return path
 
