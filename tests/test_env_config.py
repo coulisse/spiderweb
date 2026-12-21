@@ -105,3 +105,10 @@ def test_a_weak_admin_password_from_the_environment_is_ignored(users, monkeypatc
     users.apply_admin_password_from_environment("admin")
     assert users.verify_user("admin", "password")
 
+
+
+def test_differences_lists_what_the_environment_will_not_let_change():
+    cfg = copy.deepcopy(TEMPLATE)
+    cfg["mysql"]["host"] = "other"
+    environ = {"SPIDERWEB_DB_HOSTNAME": "cluster-db", "SPIDERWEB_DB_NAME": cfg["mysql"]["db"]}
+    assert env_config.differences(cfg, environ) == ["mysql.host"]

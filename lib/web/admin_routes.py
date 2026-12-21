@@ -129,8 +129,11 @@ def _user_routes(app, ctx):
 
 def _store_configuration(ctx, new_cfg):
     """Save a configuration that has been validated and tell the administrator. True if it has been saved."""
+    ignored = env_config.differences(new_cfg)
     if ctx.config.save_config(new_cfg):
         ctx.data_manager.reload_in_background()      # slow: the page does not wait for it
+        if ignored:
+            flash('Not changed, because they are set by environment variables: ' + ', '.join(sorted(ignored)) + '.', 'warning')
         flash('Configuration saved. The data are being updated: it can take a few minutes, '
               'meanwhile the site uses the previous ones.', 'success')
         return True

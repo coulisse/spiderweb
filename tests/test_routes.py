@@ -957,3 +957,13 @@ def test_status_says_if_the_database_answers_without_login(client, services):
 def test_the_menu_bar_has_the_connection_indicator(client):
     page = client.get("/").get_data(as_text=True)
     assert 'id="db-status"' in page
+
+
+def test_the_json_editor_says_what_the_environment_did_not_let_change(client, services, monkeypatch):
+    make_user(services, "iu1adm", "admin")
+    login(client, "iu1adm")
+    monkeypatch.setenv("SPIDERWEB_DB_HOSTNAME", "cluster-db")
+    edited = json.loads(json.dumps(services["config"].cfg))
+    edited["mysql"]["host"] = "other"
+    response = client.post("/admin/update_config", data={"configurations_data": json.dumps(edited)}, follow_redirects=True)
+    assert "set by environment variables: mysql.host" in response.get_data(as_text=True)

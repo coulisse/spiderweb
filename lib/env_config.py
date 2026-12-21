@@ -80,3 +80,15 @@ def admin_password(environ=None):
     """The password of the administrator set by the environment, or None."""
     value = (os.environ if environ is None else environ).get(ADMIN_PASSWORD_VAR)
     return value if value else None
+
+
+def differences(cfg, environ=None):
+    """The keys ("mysql.host") that the environment sets and that `cfg` has with another value: they will not change."""
+    result = []
+    for path, value in _values(os.environ if environ is None else environ).items():
+        current = cfg
+        for key in path:
+            current = current.get(key) if isinstance(current, dict) else None
+        if str(current) != str(value):
+            result.append(".".join(path))
+    return result
