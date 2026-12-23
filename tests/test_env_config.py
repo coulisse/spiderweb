@@ -1,6 +1,7 @@
 import copy
 import json
 import logging
+from unittest.mock import Mock
 
 import pytest
 
@@ -114,3 +115,12 @@ def test_differences_lists_what_the_environment_will_not_let_change():
     cfg["mysql"]["host"] = "other"
     environ = {"SPIDERWEB_DB_HOSTNAME": "cluster-db", "SPIDERWEB_DB_NAME": cfg["mysql"]["db"]}
     assert env_config.differences(cfg, environ) == ["mysql.host"]
+
+
+def test_the_log_of_a_refused_admin_password_does_not_contain_it(users, monkeypatch):
+    monkeypatch.setenv("SPIDERWEB_ADMINPASSWORD", "short-secret")
+    log = Mock()
+    users.apply_admin_password_from_environment("admin", log=log)
+    log.error.assert_called_once()
+    assert "SPIDERWEB_ADMINPASSWORD ignored" in str(log.error.call_args)
+    assert "short-secret" not in str(log.mock_calls)

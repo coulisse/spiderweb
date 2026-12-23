@@ -228,9 +228,9 @@ class UserManager:
         password = env_config.admin_password()
         if password is None:
             return
-        reason = check_password(password, username)
-        if reason:
-            log.error("%s ignored: %s", env_config.ADMIN_PASSWORD_VAR, reason)
+        if check_password(password, username):
+            # literal text: nothing that comes from the password goes into the log
+            log.error("SPIDERWEB_ADMINPASSWORD ignored: it does not respect the password rules.")
             return
         user = self.get_user_by_username(username)
         if user is None:
@@ -239,7 +239,7 @@ class UserManager:
             self.update_user_password(username, password)
         else:
             self._update(username, "must_change_password = ?", (0,), "Admin user not found", "")
-        log.info("Password of '%s' set by %s.", username, env_config.ADMIN_PASSWORD_VAR)
+        log.info("Administrator '%s' set up from the environment.", username)
 
     def _update(self, username, assignments, values, missing, ok):
         with self._db() as db:

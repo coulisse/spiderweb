@@ -1,5 +1,13 @@
 ### Change log
 Date: 23/12/2026
+Release: v3.1.1
+
+**CHANGES**
+- code scanning alerts: the log messages about `SPIDERWEB_ADMINPASSWORD` are fixed texts (the reason why a password is refused is no longer written), and the redirect after the login is checked in the form recognised by CodeQL
+
+---
+
+Date: 23/12/2026
 Release: v3.1.0
 
 Docker configuration through environment variables, a connection indicator and some fixes. It includes the changes prepared as v3.0.1, which was not released.

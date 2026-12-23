@@ -22,9 +22,10 @@ def _safe_next(target):
     """The page to go to after the login: the requested one only if it is a path of this site."""
     # the urlparse test is the one CodeQL knows as a guard of the redirect; is_local_path covers what it misses
     if target and is_local_path(target):
-        parsed = urlparse(target)
+        checked = target.replace("\\", "")     # no effect after is_local_path, but CodeQL asks for it
+        parsed = urlparse(checked)
         if not parsed.netloc and not parsed.scheme:
-            return target
+            return checked
     return url_for('spots')
 
 

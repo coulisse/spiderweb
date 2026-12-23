@@ -44,7 +44,7 @@ For more details or additional options, check the [`scripts/docker_build.sh`](ht
 To start the container, you **must** mount the `local` folder from your host into the container and **must expose the port actually used by the WSGI server** (for example, 8080):
 
 ```console
-docker run -d --name spiderweb -p 8080:8080 -v $(pwd)/local:/app/local ghcr.io/coulisse/spiderweb:v3.1.0
+docker run -d --name spiderweb -p 8080:8080 -v $(pwd)/local:/app/local ghcr.io/coulisse/spiderweb:v3.1.1
 ```
 
 - `-p 8080:8080` exposes port 8080 of the container on the same port of the host. **Be sure to use the port configured in the WSGI server inside the container!**
@@ -81,7 +81,7 @@ The application answers `/ping` with `{"status": "ok"}`. The image is based on A
 services:
   spiderweb:
     container_name: spiderweb
-    image: ghcr.io/coulisse/spiderweb:v3.1.0   # change to the latest release tag (there is no "latest" tag)
+    image: ghcr.io/coulisse/spiderweb:v3.1.1   # change to the latest release tag (there is no "latest" tag)
     volumes:
       - spiderweb-local:/app/local   # configuration, logs and data; a local folder (./local:/app/local) works too
     ports:
@@ -123,7 +123,7 @@ Instead of (or together with) the administration page, the main settings can be 
 ```yaml
 services:
   spiderweb:
-    image: ghcr.io/coulisse/spiderweb:v3.1.0   # environment variables need v3.1.0 or later
+    image: ghcr.io/coulisse/spiderweb:v3.1.1   # environment variables need v3.1.0 or later
     environment:
       SPIDERWEB_DB_HOSTNAME: clusterdb
       SPIDERWEB_DB_NAME: dxcluster
