@@ -27,7 +27,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Extract latest changelog
-        run: awk 'NR>3 && /^___/{exit} NR>3' docs/CHANGELOG.md > /tmp/latest_changelog.txt
+        run: awk 'NR>3 && /^(___|---)/{exit} NR>3' docs/CHANGELOG.md > /tmp/latest_changelog.txt
 
       - name: Read version from file
         id: version

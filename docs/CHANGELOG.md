@@ -1,19 +1,12 @@
 ### Change log
-Date: unreleased
-Release: next
+Date: 23/12/2026
+Release: v3.1.0
+
+Docker configuration through environment variables, a connection indicator and some fixes. It includes the changes prepared as v3.0.1, which was not released.
 
 **CHANGES**
 - the menu bar shows the state of the connection to the database (*Live Feed: CONNECTED / DISCONNECTED*), checked every 30 seconds with the new `GET /status` (cached for 10 seconds, documented in the API) (suggestion in issue #109)
 - Docker: the main settings can be given as environment variables (`SPIDERWEB_DB_*`, `SPIDERWEB_TELNET_*`, `SPIDERWEB_INTERVAL`, `SPIDERWEB_CLUSTER_CALLSIGN`, `SPIDERWEB_CLUSTER_EMAIL`, `SPIDERWEB_ADMINPASSWORD`): they override `config.json` and are saved in it, their fields are read-only in the administration page, and the password of `admin` set by the environment cannot be changed from the web (issue #108). See [docs/docker.md](docker.md); when the JSON editor changes a value that an environment variable sets, the page says that it was not changed
-
----
-
-Date: 20/12/2026
-Release: v3.0.1
-
-Bug fix release.
-
-**CHANGES**
 - security: the check of the page to go to after the login is written in the form recognised by CodeQL (alert `py/url-redirection`); the behavior is the same
 - charts: when the database cannot be reached (wrong parameters, or not started yet) the data are asked again after one minute instead of after the whole period (up to 24 hours); the providers replaced by a configuration reload stop their timers (issue #109)
 - Docker documentation: Compose example with a healthcheck (issue #110)
